@@ -4,8 +4,8 @@
 \begin{document}
 
 \ona{ \setcounter{chapter}{9} } % ONE LESS
-\lecture{Quantum Circuit Complexity and the Length of the Trajectory}{Lect10}
-\chapter{Quantum Circuit Complexity and the Length of the Trajectory in Quantum Optimal Control}\label{C.Complexity}
+\lecture{Geometry of Complexity}{Lect10}
+\chapter{Geometry of Complexity}\label{C.Complexity}
 
 \begin{frame}\ft{Outline}
 \ona{How many elementary gates does a unitary $V\in\SU[2^n]$ need? Nielsen's answer is geometric: up to polynomial factors, the number of gates is the length of the shortest path from $\Id$ to $V$ when the many-body directions are made expensive. In the language of \Chap~\ref{C.GeometryControl}, the complexity of a gate is the least time of an optimal control problem whose Hamiltonians are local, but with the locality imposed softly, by a penalty, rather than strictly, as the hardware imposes it. This \chap{} asks whether the two views agree. We shall see that they do, in a strong sense: as the penalty grows without bound, the shortest paths of the penalised problem converge to the sub-Riemannian geodesics of \Chap~\ref{C.GeometryControl}, not merely in length but as curves, together with their velocities, which are the controls, and with an explicit bound on how far they stray from the allowed directions. The tool is the $\Gamma$-convergence of De Giorgi, which is made for questions of this kind. We then show how a drift can be absorbed by a geometric form of the interaction picture, so that the results apply to control problems with a drift, and we end with the synthesis of gates by two-local Hamiltonians.}

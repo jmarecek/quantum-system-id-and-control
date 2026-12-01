@@ -27,7 +27,7 @@ per chapter is compiled both as handouts and as slides.**
 | 7 | Geometry of quantum states | `ch07_geometry_states.tex` |
 | 8 | Geometry of quantum channels | `ch08_geometry_channels.tex` |
 | 9 | Geometry of quantum optimal control | `ch09_geometry_control.tex` |
-| 10 | Quantum circuit complexity and the length of the trajectory in quantum optimal control | `ch10_circuit_complexity.tex` |
+| 10 | Geometry of complexity | `ch10_circuit_complexity.tex` |
 | 11 | Algorithmic quantum state tomography and quantum channel tomography | `ch11_algorithmic_tomography.tex` |
 | 12 | Algorithmic quantum optimal control | `ch12_algorithmic_control.tex` |
 | 13 | The motivating examples revisited | `ch13_motivation_revisited.tex` |
