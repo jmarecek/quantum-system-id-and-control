@@ -8,28 +8,30 @@
 \chapter{Quantum Circuit Complexity and the Length of the Trajectory in Quantum Optimal Control}\label{C.Complexity}
 
 \begin{frame}\ft{Outline}
-\ona{How many elementary gates does a unitary $V\in\SU[2^n]$ need? Nielsen's answer is geometric: up to polynomial factors, the number of gates is the length of the shortest path from $\Id$ to $V$ in a metric that makes many-body directions expensive. In the language of \Chap~\ref{C.GeometryControl}, the complexity of a gate is the least time of an optimal control problem whose Hamiltonians are local, but with the locality imposed softly, by a penalty, rather than strictly, as the hardware imposes it. This \chap{} asks whether the two views agree. We shall see that they do, in a strong sense: as the penalty grows without bound, the penalised geodesics converge to the sub-Riemannian geodesics of \Chap~\ref{C.GeometryControl}, not merely in length but as curves, with their velocities, and with an explicit bound on how far they stray from the allowed directions. The tool is the $\Gamma$-convergence of De Giorgi, which is made for questions of this kind. We then show how a drift can be absorbed by a geometric form of the interaction picture, so that the results apply to control problems with a drift, and we end with the synthesis of gates by two-local Hamiltonians.}
+\ona{How many elementary gates does a unitary $V\in\SU[2^n]$ need? Nielsen's answer is geometric: up to polynomial factors, the number of gates is the length of the shortest path from $\Id$ to $V$ when the many-body directions are made expensive. In the language of \Chap~\ref{C.GeometryControl}, the complexity of a gate is the least time of an optimal control problem whose Hamiltonians are local, but with the locality imposed softly, by a penalty, rather than strictly, as the hardware imposes it. This \chap{} asks whether the two views agree. We shall see that they do, in a strong sense: as the penalty grows without bound, the shortest paths of the penalised problem converge to the sub-Riemannian geodesics of \Chap~\ref{C.GeometryControl}, not merely in length but as curves, together with their velocities, which are the controls, and with an explicit bound on how far they stray from the allowed directions. The tool is the $\Gamma$-convergence of De Giorgi, which is made for questions of this kind. We then show how a drift can be absorbed by a geometric form of the interaction picture, so that the results apply to control problems with a drift, and we end with the synthesis of gates by two-local Hamiltonians.}
+\ona{\endgraf The argument uses some differential geometry and some analysis that the reader may not have met before. Nothing is assumed beyond linear algebra and the earlier \chaps. Sections~\ref{sec:ch10:vocabulary} and~\ref{sec:ch10:analysis}, marked~(*), are background reading. The first collects the geometric notions, manifolds, metrics, lengths, energies, geodesics and distributions, with the unitary group as the example throughout; the second collects the notions of analysis, limits of sequences, compactness and the convergence of curves. Each notion comes with a small example. A reader who knows them may pass over both sections, and any reader may return to them as the notions are used. The proofs, which are short once the notions are in place, may also be passed over at a first reading.}
 \onp{Outline of today's lecture:
-\begin{itemize}\setlength\itemsep{0.4em}
+\begin{itemize}\setlength\itemsep{0.3em}
     \item circuit complexity and Nielsen's complexity geometry;
-    \item hard and soft constraints: penalised metrics and the sub-Riemannian limit;
-    \item vakonomic and nonholonomic constraints; Dido's problem;
-    \item $\Gamma$-convergence, and why pointwise convergence is not enough;
+    \item background (*): manifolds, metrics, lengths, energies, geodesics, distributions;
+    \item hard and soft constraints: penalised metrics; Dido's problem;
+    \item background (*): limits, compactness and the convergence of curves;
+    \item $\Gamma$-convergence;
     \item convergence of penalised geodesics, with a quantitative bound;
     \item drift: the geometric interaction picture;
     \item gate synthesis with two-local controls; length and complexity.
 \end{itemize}}
-\ona{\endgraf\noindent\textit{Sources.} The \chap{} follows \citet{lawrence2026penalised}, several of whose passages it reproduces with light editing, and draws on \citet{lawrence2026geometric}. Good guides are the monographs of \citet{Montgomery2002} and \citet{Agrachev_Barilari_Boscain_2019} on sub-Riemannian geometry and of \citet{Braides2006} and \citet{dalMaso} on $\Gamma$-convergence.}
-\onp{\vfill{\scriptsize Sources: \citep{lawrence2026penalised,lawrence2026geometric}. Further reading: \citet{Montgomery2002,Agrachev_Barilari_Boscain_2019,Braides2006}.}}
+\ona{\endgraf\noindent\textit{Sources.} The \chap{} follows \citet{lawrence2026penalised}, several of whose passages it reproduces with light editing, and draws on \citet{lawrence2026geometric}. Good guides are the monographs of \citet{Lee2018} on Riemannian geometry, of \citet{Montgomery2002} and \citet{Agrachev_Barilari_Boscain_2019} on sub-Riemannian geometry, and of \citet{Braides2006} and \citet{dalMaso} on $\Gamma$-convergence.}
+\onp{\vfill{\scriptsize Sources: \citep{lawrence2026penalised,lawrence2026geometric}. Further reading: \citet{Lee2018,Montgomery2002,Agrachev_Barilari_Boscain_2019,Braides2006}.}}
 \end{frame}
 
 \section{Circuit complexity and Nielsen's geometry}\label{sec:ch10:complexity}
 
 \begin{frame}\ft{Gate complexity}
 \begin{defn}[Circuit complexity]\label{def:ch10:complexity}
-Fix a universal set $\mathcal G$ of one- and two-qubit gates. The $\epsilon$-complexity $C_\epsilon(V)$ of $V\in\SU[2^n]$ is the least number of gates from $\mathcal G$ whose product lies within the distance $\epsilon$ of $V$.
+Fix a universal set $\mathcal G$ of one- and two-qubit gates, that is, a set whose products approximate every unitary as closely as we please. The $\epsilon$-complexity $C_\epsilon(V)$ of $V\in\SU[2^n]$ is the least number of gates from $\mathcal G$ whose product $W$ lies within the distance $\epsilon$ of $V$, in the sense that the largest singular value of $W-V$ is at most $\epsilon$.
 \end{defn}
-\ona{Two classical facts frame the subject. The first is that almost every unitary is hard. A circuit of $L$ gates drawn from $g$ gates acting on any of the $n(n-1)$ ordered pairs of qubits can be chosen in at most $(gn^2)^L$ ways, whereas $\SU[2^n]$ has the dimension $4^n-1$ and needs of the order of $(1/\epsilon)^{4^n-1}$ balls of radius $\epsilon$ to cover it; so most unitaries need $L\gtrsim4^n\log(1/\epsilon)/\log n$ gates, exponentially many in the number of qubits \citep{NielsenChuang}. The second is that the choice of gate set matters little. By the theorem of Solovay and Kitaev, any single-qubit gate can be approximated to precision $\epsilon$ by $\bigO{\log^c(1/\epsilon)}$ gates from any finite universal set that is closed under inverses, with $c\approx3.97$ in the construction of \citet{dawson2006solovay}, so that complexities with respect to different gate sets agree up to polylogarithmic factors. Figure~\ref{fig:ch10:counting} shows both for the smallest case. What the counting argument does not provide is a lower bound for any \emph{particular} unitary, and for this \citet{nielsen2006geometric}, \citet{Nielsen_06} and \citet{dowling2006} proposed a geometric tool.}
+\ona{Two classical facts frame the subject. The first is that almost every unitary is hard. A circuit of $L$ gates drawn from $g$ gates acting on any of the $n(n-1)$ ordered pairs of qubits can be chosen in at most $(gn^2)^L$ ways. On the other hand, $\SU[2^n]$ has the dimension $4^n-1$, and, just as a cube of side $1$ in $d$ dimensions needs $(1/\epsilon)^d$ small cubes of side $\epsilon$ to fill it, a space of dimension $4^n-1$ needs of the order of $(1/\epsilon)^{4^n-1}$ balls of radius $\epsilon$ to cover it. Each circuit accounts for one such ball, about its product, so that most unitaries need $L\gtrsim4^n\log(1/\epsilon)/\log n$ gates, exponentially many in the number of qubits \citep{NielsenChuang}. The second is that the choice of gate set matters little. By the theorem of Solovay and Kitaev, any single-qubit gate can be approximated to precision $\epsilon$ by $\bigO{\log^c(1/\epsilon)}$ gates from any finite universal set that contains the inverse of each of its gates, with $c\approx3.97$ in the construction of \citet{dawson2006solovay}, so that complexities with respect to different gate sets differ at most by factors that are powers of $\log(1/\epsilon)$. Figure~\ref{fig:ch10:counting} shows both for the smallest case. What the counting argument does not provide is a lower bound for any \emph{particular} unitary, and for this \citet{nielsen2006geometric}, \citet{Nielsen_06} and \citet{dowling2006} proposed a geometric tool.}
 \onp{\begin{itemize}\setlength\itemsep{0.5em}
     \item Counting: $(gn^2)^L$ circuits against $(1/\epsilon)^{4^n-1}$ balls: most $V$ need $\gtrsim4^n\log(1/\epsilon)/\log n$ gates.
     \item Solovay--Kitaev: the gate set matters only up to $\log^c(1/\epsilon)$, $c\approx3.97$ \citep{dawson2006solovay}.
@@ -41,27 +43,101 @@ Fix a universal set $\mathcal G$ of one- and two-qubit gates. The $\epsilon$-com
 \onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch10_counting.tex}}\end{center}}
 \ona{\begin{figure}[tbp]\centering
 \resizebox{\linewidth}{!}{\input{figures/ch10_counting.tex}}
-\caption{How many gates does a unitary need? (a) The products of at most $L$ of the gates $H$ and $T$, as rotations of the Bloch sphere, that is, up to a global phase. The number $N_L$ of distinct rotations grows by a factor of about $1.30$ with each further gate, far more slowly than the number $2^{L+1}-1$ of words (dashed); with $36$ gates there are $290\,787$. (b) How closely they approach $20\,000$ rotations drawn from the Haar measure, measured by the angle of $W^{-1}V$ for the nearest word $W$: the largest such angle (red) and its mean (blue), against the bound $(6\pi/N_L)^{1/3}$ that follows from counting (dashed), since $N_L$ balls of angular radius $\epsilon$ must cover the rotation group. The distance falls exponentially with $L$, so that the length of the word grows only as $\log(1/\epsilon)$; at $L=36$ the mean equals the bound, $0.040$, and the largest distance is $0.108$. (c) The same counting for $n$ qubits. At most $(gn^2)^L$ circuits are made of $L$ gates chosen from $g=3$ gates on one or two qubits, while some $(1/\epsilon)^{4^n-1}$ balls are needed to cover $\SU[2^n]$; so most unitaries need at least $(4^n-1)\log(1/\epsilon)/\log(gn^2)$ gates, a number that grows like $4^n$. Generated by \texttt{code/ch10\_counting.py}.}\label{fig:ch10:counting}
+\caption{How many gates does a unitary need? (a) The products, or words, of at most $L$ of the gates $H$ and $T$, as rotations of the Bloch sphere, that is, up to a global phase. The number $N_L$ of distinct rotations grows by a factor of about $1.30$ with each further gate, far more slowly than the number $2^{L+1}-1$ of words (dashed); with $36$ gates there are $290\,787$. (b) How closely they approach $20\,000$ rotations drawn uniformly at random (from the Haar measure, the uniform distribution on the group), measured by the angle of $W^{-1}V$ for the nearest word $W$: the largest such angle (red) and its mean (blue), against the bound $(6\pi/N_L)^{1/3}$ that follows from counting (dashed), since $N_L$ balls of angular radius $\epsilon$ must cover the rotation group. The distance falls exponentially with $L$, so that the length of the word grows only as $\log(1/\epsilon)$; at $L=36$ the mean equals the bound, $0.040$, and the largest distance is $0.108$. (c) The same counting for $n$ qubits. At most $(gn^2)^L$ circuits are made of $L$ gates chosen from $g=3$ gates on one or two qubits, while some $(1/\epsilon)^{4^n-1}$ balls are needed to cover $\SU[2^n]$; so most unitaries need at least $(4^n-1)\log(1/\epsilon)/\log(gn^2)$ gates, a number that grows like $4^n$. Generated by \texttt{code/ch10\_counting.py}.}\label{fig:ch10:counting}
 \end{figure}}
 \end{frame}
 
 \begin{frame}\ft{Nielsen's complexity geometry}
-\ona{Write a Hamiltonian in the basis of Pauli strings, $H=\sum_\sigma h_\sigma\sigma$, where $\sigma$ ranges over the $4^n-1$ strings other than the identity, and call a string $k$-local if it acts on at most $k$ qubits. Nielsen's metric on $\liesu[2^n]$ charges the two-local directions at the unit rate and the others at the rate $q$,}
+\ona{Write a Hamiltonian on $n$ qubits in the basis of Pauli strings (\Chap~\ref{C.Closed}), $H=\sum_\sigma h_\sigma\sigma$, where $\sigma$ ranges over the $4^n-1$ strings other than the identity. The \emph{support} $\operatorname{supp}\sigma$ of a string is the set of qubits on which it acts by a Pauli matrix rather than by the identity, so that $\operatorname{supp}(X\otimes I\otimes Z)=\{1,3\}$, and a string is \emph{$k$-local} if its support has at most $k$ elements. Nielsen charges a Hamiltonian by the quadratic form that counts the two-local directions at the unit rate and the others at the rate $q\ge1$,}
 \begin{equation}\label{eq:ch10:nielsen}
-    \gq(H,H) = \sum_{\abs{\operatorname{supp}\sigma}\le2} h_\sigma^2 + q\sum_{\abs{\operatorname{supp}\sigma}>2} h_\sigma^2 ,
+    \gq(H,H) = \sum_{\abs{\operatorname{supp}\sigma}\le2} h_\sigma^2 + q\sum_{\abs{\operatorname{supp}\sigma}>2} h_\sigma^2 .
 \end{equation}
-\ona{and is extended to a right-invariant metric on $\SU[2^n]$. The trajectory of $\dot U=-\imath H(t)U$ has the $\gq$-length $\int_0^1\sqrt{\gq(H(t),H(t))}\,\mathrm{d}t$, and $d_q(\Id,V)$ is the least length of a trajectory from $\Id$ to $V$. For a penalty large enough, \citet{Nielsen_06} showed that the number of one- and two-qubit gates needed to approximate $V$ is bounded above and below by polynomials in $n$ and in $d_q(\Id,V)$, the upper bound also depending on the precision: a short geodesic can be cut into short pieces, each generated by a Hamiltonian whose many-body part is negligible and which can be compiled into gates, while a short circuit can be smoothed into a short path. Lower bounds on the length of geodesics thus become lower bounds on circuit size, which are otherwise very hard to come by. The metric \eqref{eq:ch10:nielsen} is a penalty metric of the kind met in \Chap~\ref{C.GeometryControl}, where the noise of the device rather than the cost of compiling chose the penalties. Its geometry is unusual. \citet{PhysRevD.100.046020} found that already for a single qubit, penalising one direction makes some sectional curvatures negative, and they conjectured that the complexity of $\ee^{-\imath Ht}$ for a chaotic Hamiltonian grows linearly in $t$ for a time exponential in $n$; \citet{brown2018second} liken this growth to the growth of entropy in a classical system with $2^n$ degrees of freedom, a ``second law of complexity''.}
-\onp{\begin{itemize}\setlength\itemsep{0.4em}
-    \item $\gq$: unit cost on 1- and 2-local Pauli directions, cost $q$ on the rest; right-invariant on $\SU[2^n]$.
-    \item Gate count and $d_q(\Id,V)$ bound each other polynomially \citep{Nielsen_06}: lower bounds on geodesics are lower bounds on circuits.
+\ona{The trajectory of $\dot U=-\imath H(t)U$ on $0\le t\le1$ is given the length $\int_0^1\sqrt{\gq(H(t),H(t))}\,\mathrm{d}t$, and the \emph{complexity distance} $d_q(\Id,V)$ is the least length of a trajectory from $\Id$ to $V$; strictly, it is the \emph{infimum}, the greatest lower bound, of the lengths, since a least length need not be attained. The length is measured by the Hamiltonian alone, whatever the point $U$ that the trajectory has reached. This property is called \emph{right invariance}, because replacing a trajectory $U(t)$ by $U(t)W$, for a fixed unitary $W$, changes neither $H(t)$ nor the length. The noise metrics of \Chap~\ref{C.GeometryControl} had the same property, and Section~\ref{sec:ch10:vocabulary} puts both into a general setting.}
+\ona{\endgraf For a penalty large enough, \citet{Nielsen_06} showed that the number of one- and two-qubit gates needed to approximate $V$ is bounded above and below by polynomials in $n$ and in $d_q(\Id,V)$, the upper bound also depending on the precision: a short path can be cut into short pieces, each generated by a Hamiltonian whose many-body part is negligible and which can be compiled into gates, while a short circuit can be smoothed into a short path. Lower bounds on the length of paths thus become lower bounds on circuit size, which are otherwise very hard to come by. The metric \eqref{eq:ch10:nielsen} is a penalty metric of the kind met in \Chap~\ref{C.GeometryControl}, where the noise of the device rather than the cost of compiling chose the penalties. Its geometry is unusual. \citet{PhysRevD.100.046020} found that, already for a single qubit, penalising one direction makes the geometry negatively curved in some directions: shortest paths that leave a point side by side spread apart, as they do on a saddle, instead of drawing together, as the great circles of a sphere do. They conjectured that the complexity of $\ee^{-\imath Ht}$ for a chaotic Hamiltonian grows linearly in $t$ for a time exponential in $n$, and \citet{brown2018second} liken this growth to the growth of entropy in a classical system with $2^n$ degrees of freedom, a ``second law of complexity''.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item $\operatorname{supp}\sigma$: the qubits on which the string acts; $k$-local: $\abs{\operatorname{supp}\sigma}\le k$.
+    \item $\gq$: unit cost on 1- and 2-local Pauli directions, cost $q$ on the rest. Length $\int\sqrt{\gq(H,H)}\,\mathrm dt$, measured by $H$ alone: \alert{right-invariant}.
+    \item Gate count and $d_q(\Id,V)$ bound each other polynomially \citep{Nielsen_06}: lower bounds on paths are lower bounds on circuits.
     \item A penalty metric, as for noise in \Chap~\ref{C.GeometryControl}. Negative curvature \citep{PhysRevD.100.046020}; a ``second law'' \citep{brown2018second}.
+\end{itemize}}
+\end{frame}
+
+\section{Curves, metrics and geodesics (*)}\label{sec:ch10:vocabulary}
+
+\begin{frame}\ft{Manifolds and tangent spaces}
+\ona{This section, like Section~\ref{sec:ch10:analysis}, is background reading, as the mark~(*) indicates: a reader at home with the notions it describes may pass over it, and others may consult it as the notions are used. Nielsen's construction is an instance of a general one, and the rest of the \chap{} is phrased in its terms. The notions have all appeared, more or less informally, in \Chaps~\ref{C.Closed}, \ref{C.GeometryStates} and~\ref{C.GeometryControl}; we now collect them, with the unitary group as the example throughout.}
+\ona{\endgraf A \emph{manifold} $M$ of dimension $m$ is a set that near each of its points looks like a piece of $\R^m$, as the surface of the Earth looks flat near each point. We meet only two kinds: open subsets of $\R^m$, such as the plane and $\R^3$, and groups of matrices, such as $\SU[N]$, of dimension $N^2-1$ (\Chap~\ref{C.Closed}). We may, and shall, regard $M$ as sitting inside a space $\R^K$ of larger dimension, as $\SU[N]$ sits inside the complex $N\times N$ matrices, $\C^{N\times N}\cong\R^{2N^2}$; a theorem of Whitney says that every manifold can be placed in some $\R^K$ in this way. A \emph{curve} is a map $\gamma:[0,1]\to M$, and its velocity $\dot\gamma(t)$ is computed in $\R^K$ as usual. The velocities of all the curves through a point $x$ form a vector space of dimension $m$, the \emph{tangent space} $T_xM$, and the collection of all the tangent spaces is written $TM$. On $\SU[N]$ a curve through $U$ satisfies $\dot U=XU$ with $X=\dot UU^{-1}\in\liesu[N]$, which is the Schr\"odinger equation with $X=-\imath H$, so that}
+\begin{equation}\label{eq:ch10:tangent}
+    T_U\SU[N]=\{XU:X\in\liesu[N]\},
+\end{equation}
+\ona{and at the identity the tangent space is the Lie algebra itself. A \emph{vector field} $V$ (\Chap~\ref{C.Closed}) chooses a tangent vector $V(x)\in T_xM$ at every point, and a \emph{frame} is a family of vector fields $V_1,\dots,V_m$ that form a basis of $T_xM$ at every point $x$ of $M$, or of a part of $M$. On $\SU[2]$ the right-invariant fields $U\mapsto-\tfrac\imath2\sigma_xU$, $-\tfrac\imath2\sigma_yU$, $-\tfrac\imath2\sigma_zU$ form a frame, and on $\R^3$ so do the fields $\partial_x$, $\partial_y$, $\partial_z$, which point along the coordinate axes.}
+\onp{\emph{Background reading (*).}
+\begin{itemize}\setlength\itemsep{0.4em}
+    \item \alert{Manifold} $M$: near each point like a piece of $\R^m$. For us $\R^m$ or $\SU[N]$ ($m=N^2-1$), inside some $\R^K$ (Whitney).
+    \item \alert{Tangent space} $T_xM$: the velocities of curves through $x$. $T_U\SU[N]=\{XU:X\in\liesu[N]\}$ \eqref{eq:ch10:tangent}.
+    \item \alert{Vector field}: a tangent vector at each point. \alert{Frame}: vector fields forming a basis at each point, e.g.\ $-\tfrac\imath2\sigma_jU$ on $\SU[2]$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Metrics, lengths and energies}\mop{\small}
+\begin{defn}[Riemannian metric, length, energy, distance]\label{def:ch10:metric}
+A \emph{Riemannian metric} $g$ on $M$ is a choice of an inner product $g_x$ on each tangent space $T_xM$ that varies smoothly with $x$; we write $g(v,w)$ and leave the point understood. The \emph{length} and the \emph{energy} of a curve $\gamma:[0,1]\to M$ are
+\[
+    l(\gamma)=\int_0^1\sqrt{g(\dot\gamma,\dot\gamma)}\,\mathrm dt,\qquad E(\gamma)=\tfrac12\int_0^1g(\dot\gamma,\dot\gamma)\,\mathrm dt,
+\]
+and the \emph{distance} $d_g(x,y)$ is the infimum of the lengths of the curves from $x$ to $y$.
+\end{defn}
+\ona{In a frame $V_1,\dots,V_m$ a metric is a symmetric positive definite $m\times m$ matrix $G(x)$ with the entries $G_{ij}(x)=g(V_i,V_j)$; when we write below that a metric is $\operatorname{diag}(1,1,q)$ in a frame $X,Y,Z$, we mean that $X$, $Y$ and $Z$ are orthogonal, with the squared lengths $1$, $1$ and $q$. The simplest example is the Euclidean metric $g(v,w)=v\cdot w$ of $\R^m$, for which the length is the ordinary length of a curve and $d_g(x,y)=\abs{y-x}$. On $\SU[N]$ the metrics of this course measure the velocity $XU$ by $X$ alone, as Nielsen's does: the bi-invariant metric $g(XU,YU)=\Tr(X^\dagger Y)$ of \Chaps~\ref{C.GeometryChannels} and~\ref{C.GeometryControl}, for which the trajectory of $H(t)$ has the length $\int\norm{H(t)}_F\,\mathrm dt$, and the noise metrics $\gLam$ of \Chap~\ref{C.GeometryControl} and Nielsen's metric \eqref{eq:ch10:nielsen}, which weight the directions of $\liesu[N]$ differently. These are the \emph{right-invariant} metrics.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item In a frame: a symmetric positive definite matrix $G(x)$; $\operatorname{diag}(1,1,q)$: orthogonal, squared lengths $1,1,q$.
+    \item On $\SU[N]$: $g(XU,YU)$ depends on $X,Y$ only: \alert{right-invariant}; bi-invariant $\Tr(X^\dagger Y)$, noise metrics $\gLam$, Nielsen's $\gq$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Length and energy}
+\ona{The length does not depend on the speed at which a curve is traversed; the energy does. The two are related by the Cauchy--Schwarz inequality for the functions $\sqrt{g(\dot\gamma,\dot\gamma)}$ and $1$ on $[0,1]$,}
+\onp{By the Cauchy--Schwarz inequality,}
+\begin{equation}\label{eq:ch10:cs}
+    l(\gamma)^2=\Big(\int_0^1\sqrt{g(\dot\gamma,\dot\gamma)}\cdot1\,\mathrm dt\Big)^2\le\int_0^1g(\dot\gamma,\dot\gamma)\,\mathrm dt\cdot\int_0^11\,\mathrm dt=2E(\gamma),
+\end{equation}
+\ona{with equality if and only if the speed $\sqrt{g(\dot\gamma,\dot\gamma)}$ is constant. For example, the segment from $(0,0)$ to $(1,0)$ in the plane, traversed as $\gamma(t)=(t,0)$, has the length $1$ and the energy $\tfrac12$, while traversed as $(t^2,0)$, with increasing speed, it has the same length and the energy $\tfrac12\int_0^1(2t)^2\,\mathrm dt=\tfrac23$. Every curve can be traversed at constant speed without changing its length, and then its energy is $\tfrac12l^2$. Hence the curves of least energy from $x$ to $y$ are precisely the curves of least length traversed at constant speed, and the least energy is $\tfrac12d_g(x,y)^2$. We shall work with the energy rather than the length: it is a sum of squares, like the costs $\int u^2\,\mathrm dt$ of \Chap~\ref{C.GeometryControl}, and it fixes the speed along its minimisers.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Equality iff constant speed. $(t,0)$: $l=1$, $E=\tfrac12$; $(t^2,0)$: $l=1$, $E=\tfrac23$.
+    \item Least energy $=$ least length at constant speed; $\min E=\tfrac12d_g(x,y)^2$.
+    \item The energy is a sum of squares, like the costs $\int u^2\,\mathrm dt$ of \Chap~\ref{C.GeometryControl}.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Geodesics and completeness}
+\ona{A curve of least length between its end points is a \emph{minimising geodesic}, and a curve that is minimising between any two of its points that are close enough to each other is a \emph{geodesic}. In the plane the geodesics are the straight lines; on a round sphere they are the great circles (\Chap~\ref{C.GeometryStates}), and a great circle continued beyond the antipode is still a geodesic, but no longer minimising; on $\SU[N]$ with the bi-invariant metric the geodesics through $\Id$ are the one-parameter groups $\ee^{-\imath Ht}$, the trajectories of constant Hamiltonians (\Chap~\ref{C.GeometryControl}).}
+\ona{\endgraf Shortest curves need not exist. In the plane with the origin removed, the curves from $(-1,0)$ to $(1,0)$ have lengths as close to $2$ as we please, but none has the length $2$, since the straight segment passes through the missing point. A manifold with a metric is called \emph{complete} if this cannot happen; precisely, if every sequence of points $x_1,x_2,\dots$ whose mutual distances $d_g(x_j,x_k)$ tend to zero converges to a point of $M$. The space $\R^m$ with the Euclidean metric is complete, and so is every manifold that is closed and bounded in $\R^K$, such as $\SU[N]$, with any metric. The punctured plane is not, as the sequence $(1/j,0)$ shows.}
+\begin{thm}[Hopf and Rinow, 1931; \citealp{Lee2018}]\label{thm:ch10:hopfrinow}
+Let $M$ be connected and complete. Then any two points of $M$ are joined by a minimising geodesic, and every closed ball $\{y:d_g(x,y)\le r\}$ is compact (Definition~\ref{def:ch10:compact}).
+\end{thm}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item \alert{Geodesic}: locally shortest. Lines in $\R^m$, great circles on a sphere, $\ee^{-\imath Ht}$ on $\SU[N]$ (bi-invariant).
+    \item Punctured plane: no shortest curve from $(-1,0)$ to $(1,0)$. \alert{Complete}: no such holes; $\R^m$, $\SU[N]$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Available directions: distributions}
+\ona{The setting of sub-Riemannian geometry was introduced in \Chap~\ref{C.GeometryControl}. We state it again, a little more generally.}
+\begin{defn}[Distributions and horizontal curves]\label{def:ch10:distribution}
+A \emph{distribution} $D$ on $M$, also called a subbundle of $TM$, assigns to each point $x$ a subspace $D_x\subseteq T_xM$, of the same dimension at every point and varying smoothly with $x$. A vector field $V$ with $V(x)\in D_x$ at every $x$ is a \emph{section} of $D$, and $\Gamma(D)$ denotes the set of sections. $D$ is \emph{bracket-generating} if the sections, together with their iterated Jacobi--Lie brackets $[V,W]$, $[V,[W,Z]]$, \dots, span $T_xM$ at every $x$. A curve $\gamma$ is \emph{horizontal} if $\dot\gamma(t)\in D_{\gamma(t)}$ for almost every $t$.
+\end{defn}
+\ona{For the controlled Schr\"odinger equation without drift, $D_U=\operatorname{span}\{-\imath\Hctrl U\}$; the right-invariant fields $U\mapsto-\imath\Hctrl U$ are sections, their Jacobi--Lie brackets are, up to sign, the commutators of the $-\imath\Hctrl$ (\Chap~\ref{C.Closed}), and $D$ is bracket-generating if and only if the Lie algebra rank condition of Theorem~\ref{thm:ch04:js} holds. For the qubit with a field in the $xy$-plane, $D_U=\operatorname{span}\{-\imath\sigma_xU,-\imath\sigma_yU\}$, and the commutator of the two fields supplies the missing direction $\sigma_z$. ``For almost every $t$'' means for all $t$ except a set of total length zero, such as the finitely many instants at which a piecewise-constant control jumps and its trajectory turns a corner; there the velocity is not defined, and need not be.}
+\ona{\endgraf Given a metric $g$, the \emph{Carnot--Carath\'eodory distance} $\dinf(x,y)$ is the infimum of the $g$-lengths of the horizontal curves from $x$ to $y$. By the theorem of Chow and Rashevskii (\Chap~\ref{C.GeometryControl}) it is finite when $D$ is bracket-generating, and the shortest horizontal curves are the \emph{sub-Riemannian geodesics}. The infimum runs over horizontal curves that may have corners, such as the trajectories of piecewise-constant controls; more precisely, over the curves of finite energy of Definition~\ref{def:ch10:sobolev} below \citep{Agrachev_Barilari_Boscain_2019}.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item $D_U=\operatorname{span}\{-\imath\Hctrl U\}$; bracket-generating $\Leftrightarrow$ Lie algebra rank condition (Theorem~\ref{thm:ch04:js}).
+    \item Almost every $t$: except a set of total length zero, e.g.\ the corners of piecewise-constant controls.
+    \item $\dinf(x,y)$: infimum of lengths of horizontal curves; finite by Chow--Rashevskii.
 \end{itemize}}
 \end{frame}
 
 \section{Hard and soft constraints}\label{sec:ch10:constraints}
 
 \begin{frame}\ft{Hard and soft constraints}
-\ona{Nielsen's metric imposes locality softly, by a penalty; the hardware imposes it strictly, since a three-body Hamiltonian is simply not available. The same choice arises throughout optimisation. To minimise $f$ over a subset $S$ of a larger set $A$, one may restrict $f$ to $S$, which is the \emph{hard-constrained} problem; or one may minimise $f+q\psi$ over all of $A$, where $\psi$ measures the distance from $S$ and $q>0$ is a penalty parameter, which is the \emph{soft-constrained} problem. Soft constraints are everywhere: weight decay in the training of neural networks, physical laws added to the loss of a physics-informed network, and repulsive fields in the planning of motion are all of this kind. Whether the solutions of the soft problems converge to a solution of the hard one as $q\to\infty$ depends on $A$, $S$, $f$ and $\psi$. In finite dimensions the answer is classical (\citealp{bertsekas1999nonlinear}, Chapter~4). When $A$ and $S$ are spaces of curves the question is more delicate, and it is the question of this \chap.}
+\ona{Nielsen's metric imposes locality softly, by a penalty; the hardware imposes it strictly, since a three-body Hamiltonian is simply not available. The same choice arises throughout optimisation. To minimise $f$ over a subset $S$ of a larger set $A$, one may restrict $f$ to $S$, which is the \emph{hard-constrained} problem; or one may minimise $f+q\psi$ over all of $A$, where $\psi$ measures the distance from $S$ and $q>0$ is a penalty parameter, which is the \emph{soft-constrained} problem. Soft constraints are everywhere: weight decay in the training of neural networks, physical laws added to the loss of a physics-informed network, and repulsive fields in the planning of motion are all of this kind. Whether the solutions of the soft problems converge to a solution of the hard one as $q\to\infty$ depends on $A$, $S$, $f$ and $\psi$. In finite dimensions the answer is classical (\citealp{bertsekas1999nonlinear}, Chapter~4). When $A$ and $S$ are sets of curves the question is more delicate, and it is the question of this \chap.}
 \onp{\begin{itemize}\setlength\itemsep{0.5em}
     \item Hard: minimise $f$ over $S$. Soft: minimise $f+q\psi$ over $A\supset S$, $\psi$ a penalty for leaving $S$.
     \item Weight decay, physics-informed networks, repulsive fields in motion planning.
@@ -69,20 +145,21 @@ Fix a universal set $\mathcal G$ of one- and two-qubit gates. The $\epsilon$-com
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{Penalised metrics and the Carnot--Carath\'eodory limit}
-\ona{Let $(M,g)$ be a connected Riemannian manifold, complete as a metric space, and let $D\subset TM$ be a bracket-generating subbundle: the iterated brackets of its sections span the tangent space everywhere. The metric splits $TM\cong D\oplus D^\perp$, with the orthogonal projections $P$ and $\Pperp$. For $q\in\Npos=\{1,2,\dots\}$ set}
+\begin{frame}\ft{Penalised metrics and the Carnot--Carath\'eodory limit}\mop{\small}
+\ona{Let $(M,g)$ be connected and complete, and let $D$ be a bracket-generating distribution. At each point the metric splits the tangent space into $D_x$ and its orthogonal complement $D_x^\perp$, and we write $P$ and $\Pperp$ for the orthogonal projections onto the two. For $q\in\Npos=\{1,2,\dots\}$ set}
 \begin{equation}\label{eq:ch10:gq}
     \gq(X,Y) = g(PX,PY) + q\,g(\Pperp X,\Pperp Y),
 \end{equation}
-\ona{which stretches the vectors of $D^\perp$ by the factor $\sqrt q$. Since $g\le\gq\le q\,g$, the distances satisfy $d_g\le d_q\le\sqrt q\,d_g$, and each $(M,\gq)$ is again complete. The energy and the length of a curve $\gamma:[0,1]\to M$ are}
+\ona{which is $\operatorname{diag}(1,\dots,1,q,\dots,q)$ in an orthonormal frame whose first fields span $D$, and which stretches the vectors of $D^\perp$ by the factor $\sqrt q$. Since $g(v,v)\le\gq(v,v)\le q\,g(v,v)$ for every $v$, the distances satisfy $d_g\le d_q\le\sqrt q\,d_g$, and each $(M,\gq)$ is again complete. The energy and the length of a curve $\gamma$ in the metric $\gq$ are}
 \begin{equation}\label{eq:ch10:Eq}
     \Ener{q}(\gamma)=\tfrac12\int_0^1\gq(\dot\gamma,\dot\gamma)\,\mathrm{d}t,\qquad l_q(\gamma)=\int_0^1\sqrt{\gq(\dot\gamma,\dot\gamma)}\,\mathrm{d}t,
 \end{equation}
-\ona{and the curves of least energy between two points are the curves of least length traversed at constant speed; they exist by the theorem of Hopf and Rinow. The limit functionals $\Ener{\infty}$ and $l_\infty$ agree with $\tfrac12\int g(\dot\gamma,\dot\gamma)$ and $\int\sqrt{g(\dot\gamma,\dot\gamma)}$ on the \emph{horizontal} curves, those with $\dot\gamma(t)\in D_{\gamma(t)}$ for almost every $t$, and are infinite on all others. $l_\infty$ is the Carnot--Carath\'eodory length of \Chap~\ref{C.GeometryControl}, and $\dinf(x,y)=\inf_\gamma l_\infty(\gamma)$ is finite by the theorem of Chow and Rashevskii, provided that the infimum runs over curves of low regularity, Lipschitz curves or the Sobolev curves introduced below, rather than over $C^1$ curves \citep{Agrachev_Barilari_Boscain_2019}. It is a basic result that $d_q(x,y)\to\dinf(x,y)$ \citep{ledonne}. Extracting the curves is harder: $\lim_q\gq$ does not exist, the Christoffel symbols of $\gq$ have no limit, and so neither has the geodesic equation. Figure~\ref{fig:ch10:balls} shows the unit balls of $\gq$ flattening, and the distances increasing to the sub-Riemannian one, for the qubit of \Chap~\ref{C.GeometryControl}.}
+\ona{and the curves of least energy between two points, the minimising $\gq$-geodesics traversed at constant speed, exist by Theorem~\ref{thm:ch10:hopfrinow}. On a horizontal curve $\gq(\dot\gamma,\dot\gamma)=g(\dot\gamma,\dot\gamma)$ for every $q$, while on a curve that leaves $D$ for a time of positive length the energy grows without bound with $q$. The limits are therefore the functionals $\Ener{\infty}$ and $l_\infty$ that agree with $\tfrac12\int g(\dot\gamma,\dot\gamma)\,\mathrm dt$ and $\int\sqrt{g(\dot\gamma,\dot\gamma)}\,\mathrm dt$ on the horizontal curves and are $+\infty$ on all others; $l_\infty$ is the Carnot--Carath\'eodory length, and $\dinf(x,y)$ is the infimum of $l_\infty$. It is a basic result that $d_q(x,y)\to\dinf(x,y)$ \citep{ledonne}. Figure~\ref{fig:ch10:balls} shows the unit balls of $\gq$ flattening, and the distances increasing to the sub-Riemannian one, for the qubit of \Chap~\ref{C.GeometryControl}.}
+\ona{\endgraf Extracting the curves is harder. The curves of least energy satisfy a differential equation of the second order, the \emph{geodesic equation}. For the Euclidean metric it is $\ddot\gamma=0$, whose solutions are straight lines traversed at constant speed; in general, in coordinates, it reads $\ddot\gamma^k+\sum_{i,j}\Gamma^k_{ij}(\gamma)\,\dot\gamma^i\dot\gamma^j=0$, where the coefficients $\Gamma^k_{ij}$, the \emph{Christoffel symbols}, are computed from the matrix of the metric and its first derivatives. For $\gq$ some of them grow in proportion to $q$, and the equation has no limit as $q\to\infty$. The qubit shows this plainly. For a right-invariant metric on $\SU[2]$ it is convenient to write the geodesic equation for the coordinates $w(t)=(w_x,w_y,w_z)$ of the Hamiltonian, $\dot U=-\tfrac\imath2(w_x\sigma_x+w_y\sigma_y+w_z\sigma_z)U$, rather than for $U(t)$; this is the \emph{Euler--Arnold equation}. For $\gq=w_x^2+w_y^2+qw_z^2$ it is Euler's equation of a symmetric spinning top with the moments of inertia $1$, $1$ and $q$: $w_z$ stays constant, and $(w_x,w_y)$ turns at the rate $(q-1)w_z$. Along the minimising geodesics $w_z$ vanishes like $1/q$ (Figure~\ref{fig:ch10:penalised}), while the rate $(q-1)w_z$ tends to a finite limit, a product of a vanishing and a growing factor about which the equation alone says nothing. We shall therefore study the curves directly, as minimisers of the energy.}
 \onp{\begin{itemize}\setlength\itemsep{0.3em}
     \item $\gq=g$ on $D$, $q\,g$ on $D^\perp$; $g\le\gq\le qg$; energy $\Ener{q}$ and length $l_q$ \eqref{eq:ch10:Eq}.
-    \item $\Ener{\infty},l_\infty$: finite only on \alert{horizontal} curves. $\dinf$: Carnot--Carath\'eodory, finite by Chow--Rashevskii.
-    \item Known: $d_q\to\dinf$ \citep{ledonne}. Wanted: convergence of the \alert{geodesics}; the geodesic equation has no limit.
+    \item $\Ener{\infty},l_\infty$: finite only on \alert{horizontal} curves; $\inf l_\infty=\dinf$. Known: $d_q\to\dinf$ \citep{ledonne}.
+    \item Wanted: convergence of the \alert{geodesics}. The geodesic equation has no limit: for the qubit, a spinning top whose plane part turns at the rate $(q-1)w_z$ with $w_z\to0$.
 \end{itemize}}
 \end{frame}
 
@@ -95,8 +172,8 @@ Fix a universal set $\mathcal G$ of one- and two-qubit gates. The $\epsilon$-com
 \end{frame}
 
 \begin{frame}\ft{Vakonomic and nonholonomic constraints}
-\ona{There are two ways of imposing a constraint on the velocity in a variational principle. The \emph{vakonomic} way restricts the functional to the horizontal curves first and then varies within them; the \emph{nonholonomic} way varies among all curves and then asks for stationarity only against variations that are infinitesimally horizontal. Both produce horizontal curves, but in general different ones. The nonholonomic principle of d'Alembert gives the motion of a mechanical system with rolling or sliding constraints, such as a skate or a rolling coin; the vakonomic principle is the one appropriate to optimal control, and computes the normal sub-Riemannian geodesics \citep{LewisMurray,Lewis2020}. Penalisation is a third route to the vakonomic problem: solve the unconstrained problem for $\gq$, and let $q\to\infty$.}
-\ona{\endgraf The simplest example is the Heisenberg group, $\R^3$ with $D$ spanned by $\partial_x-\tfrac y2\partial_z$ and $\partial_y+\tfrac x2\partial_z$. A horizontal curve is determined by its shadow in the plane, its height being the signed area $\tfrac12\int(x\,\mathrm dy-y\,\mathrm dx)$ swept out by the shadow. To reach the point $(0,0,A)$ above the origin by a horizontal curve of least length is therefore to find the shortest closed curve in the plane enclosing the area $A$: Dido's problem, which according to Virgil the queen solved when she founded Carthage on as much land as an oxhide could enclose, by cutting the hide into a thin strip and laying it in a circle. The sub-Riemannian geodesics are the lifts of circles, of length $2\sqrt{\pi A}$, against the length $A$ of the vertical segment that the Riemannian metric would allow (Figure~\ref{fig:ch10:heisenberg}). The penalised metrics, $\operatorname{diag}(1,1,q)$ in the frame $\partial_x-\tfrac y2\partial_z$, $\partial_y+\tfrac x2\partial_z$, $\partial_z$, can be solved exactly. Their shortest curve is the vertical segment, of length $\sqrt q\,A$, as long as $q\le2\pi/A$; beyond, a circle of helices branches off it, whose shadows are circles of radius $\sqrt{(A-2\pi/q)/\pi}$, and they close in on Dido's circles as $q\to\infty$. A free particle under the same constraint, obeying the nonholonomic principle, moves along straight lines in the plane and never rises at all. \citet{Montgomery2002} warns against using penalisation to prove that sub-Riemannian minimisers are smooth: the convergence need not preserve smoothness, and not every minimiser is a limit of Riemannian geodesics, some being isolated \citep{agrachev_sarychev}. The results below claim neither; they show that the limits of penalised geodesics are minimisers, and that the convergence is strong.}
+\ona{There are two ways of imposing a constraint on the velocity in a variational principle, such as the principle of least action of \Chap~\ref{C.GeometryControl}. The \emph{vakonomic} way restricts the functional to the horizontal curves first and then varies within them; the \emph{nonholonomic} way varies among all curves and then asks for stationarity only against those variations that are horizontal to first order. Both produce horizontal curves, but in general different ones. The nonholonomic principle of d'Alembert gives the motion of a mechanical system with rolling or sliding constraints, such as a skate or a rolling coin; the vakonomic principle is the one appropriate to optimal control, and computes the normal sub-Riemannian geodesics of \Chap~\ref{C.GeometryControl} \citep{LewisMurray,Lewis2020}. Penalisation is a third route to the vakonomic problem: solve the unconstrained problem for $\gq$, and let $q\to\infty$.}
+\ona{\endgraf The simplest example is the Heisenberg group, $\R^3$ with $D$ spanned by the vector fields $X=\partial_x-\tfrac y2\partial_z$ and $Y=\partial_y+\tfrac x2\partial_z$, whose bracket is $[X,Y]=\partial_z$, so that $D$ is bracket-generating. Along a horizontal curve $\dot z=\tfrac12(x\dot y-y\dot x)$, so that the curve is determined by its shadow in the $(x,y)$-plane and its starting height, and it rises by the signed area $\tfrac12\int(x\,\mathrm dy-y\,\mathrm dx)$ swept out by the shadow. The horizontal curve with a given shadow is called its \emph{lift}. To reach the point $(0,0,A)$ above the origin by a horizontal curve of least length is therefore to find the shortest closed curve in the plane enclosing the area $A$: Dido's problem, which according to Virgil the queen solved when she founded Carthage on as much land as an oxhide could enclose, by cutting the hide into a thin strip and laying it in a circle. The sub-Riemannian geodesics are the lifts of circles, of length $2\sqrt{\pi A}$, against the length $A$ of the vertical segment that the Riemannian metric would allow (Figure~\ref{fig:ch10:heisenberg}). The penalised metrics, $\operatorname{diag}(1,1,q)$ in the frame $X$, $Y$, $Z=\partial_z$, can be solved exactly. Their shortest curve is the vertical segment, of length $\sqrt q\,A$, as long as $q\le2\pi/A$; beyond, a circle of helices branches off it, whose shadows are circles of radius $\sqrt{(A-2\pi/q)/\pi}$, and they close in on Dido's circles as $q\to\infty$. A free particle under the same constraint, obeying the nonholonomic principle, moves along straight lines in the plane and never rises at all. \citet{Montgomery2002} warns against using penalisation to prove that sub-Riemannian minimisers are smooth: the convergence need not preserve smoothness, and not every minimiser is a limit of Riemannian geodesics, some being isolated from them \citep{agrachev_sarychev}. The results below claim neither; they show that the limits of penalised geodesics are minimisers, and that the convergence is strong.}
 \onp{\begin{itemize}\setlength\itemsep{0.3em}
     \item Vakonomic (restrict, then vary): optimal control, normal sub-Riemannian geodesics. Nonholonomic (vary, then restrict): mechanics.
     \item Penalisation, $q\to\infty$: a third route to the vakonomic problem.
@@ -113,12 +190,95 @@ Fix a universal set $\mathcal G$ of one- and two-qubit gates. The $\epsilon$-com
 \end{figure}}
 \end{frame}
 
+\section{Limits, compactness and the convergence of curves (*)}\label{sec:ch10:analysis}
+
+\begin{frame}\ft{Lower and upper limits}
+\ona{This section, like Section~\ref{sec:ch10:vocabulary}, is background reading~(*), to be passed over or consulted as the reader's knowledge requires. Whether the penalised geodesics converge is a question about limits, and the answer needs a little more about limits than the reader may have met. We begin with sequences of numbers. The \emph{infimum} $\inf S$ of a set $S$ of real numbers is its greatest lower bound, and the \emph{supremum} $\sup S$ its least upper bound; neither need belong to $S$, as $\inf\{1,\tfrac12,\tfrac13,\dots\}=0$ shows, and when they do they are the minimum and the maximum. We allow the values $\pm\infty$, and functionals that take the value $+\infty$.}
+\begin{defn}[Subsequences, lower and upper limits]\label{def:ch10:liminf}
+A \emph{subsequence} of $a_1,a_2,\dots$ is a sequence $a_{n_1},a_{n_2},\dots$ with $n_1<n_2<\cdots$, and an \emph{accumulation point} of the sequence is the limit of one of its subsequences, possibly $\pm\infty$. For a sequence of real numbers, the \emph{lower limit} $\liminf_na_n$ is the smallest accumulation point, and the \emph{upper limit} $\limsup_na_n$ the largest.
+\end{defn}
+\ona{For example, $a_n=(-1)^n(1+\tfrac1n)$ runs $-2,\tfrac32,-\tfrac43,\tfrac54,\dots$; the even terms tend to $1$ and the odd ones to $-1$, so that $\liminf_na_n=-1$ and $\limsup_na_n=1$, and the sequence has no limit. Every sequence has a lower and an upper limit, which is why they are convenient; the lower limit is also the limit of the running minima of the tails, $\liminf_na_n=\lim_{n\to\infty}\inf_{k\ge n}a_k$. A sequence converges if and only if its lower and upper limits agree, and then both equal the limit. Three rules are used repeatedly below: if $a_n\le b_n$ for every $n$, then $\liminf a_n\le\liminf b_n$; always $\liminf a_n\le\limsup a_n$; and the accumulation points of a subsequence are among those of the sequence, so that passing to a subsequence can only raise the lower limit and lower the upper one.}
+\onp{\emph{Background reading (*).}
+\begin{itemize}\setlength\itemsep{0.3em}
+    \item $\inf$, $\sup$: greatest lower and least upper bounds; $\inf\{1,\tfrac12,\tfrac13,\dots\}=0$ is not attained.
+    \item $a_n=(-1)^n(1+\tfrac1n)$: accumulation points $\pm1$; $\liminf a_n=-1$, $\limsup a_n=1$; no limit.
+    \item $\liminf a_n=\lim_n\inf_{k\ge n}a_k$; converges $\Leftrightarrow$ $\liminf=\limsup$. A subsequence can only raise the $\liminf$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Metric spaces and compactness}
+\ona{The same notions make sense in any set $X$ with a distance $d$, a \emph{metric space}: $x_n\to x$ means $d(x_n,x)\to0$. Examples are $\R^m$, a manifold with the distance $d_g$, and the curves on a manifold with the distance \eqref{eq:ch10:uniform} below.}
+\begin{defn}[Compactness]\label{def:ch10:compact}
+A subset $K$ of a metric space is \emph{compact} if every sequence in $K$ has a subsequence that converges to a point of $K$.
+\end{defn}
+\ona{In $\R^m$ the compact sets are the closed and bounded ones; this is the theorem of Bolzano and Weierstrass. The interval $[0,1]$ is compact; $(0,1]$ is not, since $1/n$ converges to a point outside it; nor is $\R$, since $1,2,3,\dots$ has no convergent subsequence. The group $\SU[N]$, a closed and bounded set of matrices, is compact.}
+\onp{\begin{itemize}\setlength\itemsep{0.4em}
+    \item Metric space: a set with a distance $d$; $x_n\to x$ means $d(x_n,x)\to0$.
+    \item In $\R^m$: compact $=$ closed and bounded (Bolzano--Weierstrass). $[0,1]$ and $\SU[N]$ are compact; $(0,1]$ and $\R$ are not.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Lower semicontinuity and the direct method}
+\begin{defn}[Lower semicontinuity]\label{def:ch10:lsc}
+A function $F:X\to\R\cup\{+\infty\}$ on a metric space is \emph{lower semicontinuous} if $F(x)\le\liminf_nF(x_n)$ whenever $x_n\to x$.
+\end{defn}
+\ona{Continuous functions are lower semicontinuous. The step function that is $0$ for $x\le0$ and $1$ for $x>0$ is lower semicontinuous, since at the jump it takes the lower value; if it is changed to take the value $1$ at $0$, it is not, as the sequence $x_n=-1/n$ shows. A lower semicontinuous function may drop at a limit, but never rise.}
+\begin{propn}[The direct method]\label{prop:ch10:direct}
+A lower semicontinuous function on a compact set $K$ attains its minimum.
+\end{propn}
+\ona{\begin{pf}
+Let $m=\inf_KF$ and choose $x_n\in K$ with $F(x_n)\to m$. A subsequence converges to some $x\in K$, and $F(x)\le\liminf_kF(x_{n_k})=m$. Hence $m$ is finite and attained at $x$.
+\end{pf}}
+\ona{The method is called direct because it finds a minimiser without solving any equation, such as the geodesic equation; compactness supplies a limit, and lower semicontinuity shows that the limit is no worse than the sequence. The proof of the main theorem below follows the same pattern, with curves in place of points.}
+\onp{\begin{itemize}\setlength\itemsep{0.4em}
+    \item A step function is l.s.c.\ if it takes the lower value at the jump: it may drop at a limit, never rise.
+    \item Proof: a minimising sequence, a convergent subsequence (compactness), no worse in the limit (l.s.c.).
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Curves of finite energy}\mop{\small}
+\ona{Optimal controls may jump, so that their trajectories have corners, and we need curves more general than smooth ones. We place $M$ in $\R^K$ as before, and write $\abs v$ for the Euclidean length of a vector of $\R^K$.}
+\begin{defn}[Curves of finite energy]\label{def:ch10:sobolev}
+A continuous curve $\gamma:[0,1]\to M$ has \emph{finite energy}, $\gamma\in H^1([0,1],M)$, if there is a function $v:[0,1]\to\R^K$ with $\int_0^1\abs{v}^2\,\mathrm dt<\infty$ and $\gamma(t)=\gamma(0)+\int_0^tv(s)\,\mathrm ds$ for every $t$; then $\dot\gamma=v$ at almost every $t$. $H^1([0,1],M,x,y)$ fixes the end points, and $H^1([0,1],M,x,y,D)$ requires moreover that $\gamma$ be horizontal. Curves $\gamma_j$ converge to $\gamma$ \emph{uniformly} if
+\begin{equation}\label{eq:ch10:uniform}
+    d_{C^0}(\gamma_j,\gamma)=\sup_{0\le t\le1}d_g\big(\gamma_j(t),\gamma(t)\big)\to0,
+\end{equation}
+and \emph{in $H^1$} if, in addition, $\int_0^1\abs{\dot\gamma_j-\dot\gamma}^2\,\mathrm dt\to0$.
+\end{defn}
+\ona{The space $H^1$ is a Sobolev space, so called after S.~L.~Sobolev; the trajectories of piecewise-constant controls, and indeed of all the bounded controls of \Chap~\ref{C.Closed}, belong to it. The integral $\norm v^2=\int_0^1\abs{v}^2\,\mathrm dt$ is the squared \emph{mean-square} or $L^2$ norm of a function, which comes with the inner product $\inner vw=\int_0^1v\cdot w\,\mathrm dt$, so that functions can be treated much as vectors.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Trajectories of piecewise-constant controls have finite energy.
+    \item Mean-square norm $\norm v^2=\int_0^1\abs v^2\,\mathrm dt$, inner product $\inner vw=\int_0^1v\cdot w\,\mathrm dt$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Weak convergence}
+\ona{Uniform convergence of curves does not imply the convergence of their velocities: the curves of Figure~\ref{fig:ch10:wiggles} converge uniformly to a straight segment, while their velocities oscillate ever faster and stay at the mean-square distance $1/\sqrt2$ from its velocity. They do converge in a weaker sense. Functions $v_j$ converge \emph{weakly} to $v$ if $\inner{v_j}w\to\inner vw$ for every fixed $w$ with $\norm w<\infty$: the averages of $v_j$ against every fixed weight converge, even though $v_j$ itself need not settle down. Three facts about weak convergence are all that we need.}
+\begin{enumerate}
+    \item[(a)] Every sequence with bounded norms $\norm{v_j}$ has a weakly convergent subsequence\ona{, the counterpart for functions of the theorem of Bolzano and Weierstrass}.
+    \item[(b)] If $v_j\to v$ weakly, then $\norm v\le\liminf_j\norm{v_j}$\ona{, since $\norm v^2=\lim_j\inner{v_j}{v}\le\liminf_j\norm{v_j}\norm v$ by the Cauchy--Schwarz inequality}.
+    \item[(c)] If $v_j\to v$ weakly and $\norm{v_j}\to\norm v$, then $\norm{v_j-v}\to0$\ona{, since $\norm{v_j-v}^2=\norm{v_j}^2-2\inner{v_j}{v}+\norm v^2\to0$; this is the property of Radon and Riesz}.
+\end{enumerate}
+\ona{In the figure the velocities converge weakly, the inequality (b) is strict, the energy dropping from $\tfrac34$ to $\tfrac12$ in the limit, and (c) shows why the velocities fail to converge: their norms do not converge to the norm of the limit.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item \alert{Weak} convergence: $\inner{v_j}w\to\inner vw$ for each fixed $w$; e.g.\ $\cos2\pi jt\to0$ weakly.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Uniform convergence, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch10_wiggles.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch10_wiggles.tex}}
+\caption{Curves that converge uniformly while their velocities do not. (a) The plane curves $\gamma_j(t)=\big(t,\sin(2\pi jt)/2\pi j\big)$ for $j=1$, $2$, $4$ and $8$, from $(0,0)$ to $(1,0)$, and their limit, the segment $\gamma(t)=(t,0)$ (red); the vertical scale is enlarged. Read as the trajectories of a control, $\dot\gamma=u$, they belong to a control whose second component oscillates ever faster. (b) That component, the vertical velocity $\cos2\pi jt$, for $j=2$ and $8$. It does not settle down as $j$ grows, but its average against any fixed weight $w$ tends to $0$; for $w(t)=t(1-t)$ it is $-1/(2\pi^2j^2)$. The velocities converge weakly. (c) Against $j$: the uniform distance $1/(2\pi j)$ from the limit (blue) tends to $0$, while the energy $E(\gamma_j)=\tfrac34$ (green) stays above the energy $\tfrac12$ of the limit (gold), and the velocities stay at the mean-square distance $\big(\int_0^1\abs{\dot\gamma_j-\dot\gamma}^2\,\mathrm dt\big)^{1/2}=1/\sqrt2$ from that of the limit. The curves converge uniformly but not in $H^1$, and the energy can drop in a uniform limit, but cannot rise: the oscillating control costs energy and, in the limit, achieves nothing. Generated by \texttt{code/ch10\_wiggles.py}.}\label{fig:ch10:wiggles}
+\end{figure}}
+\end{frame}
+
 \section{$\Gamma$-convergence}\label{sec:ch10:gamma}
 
 \begin{frame}\ft{Why pointwise convergence is not enough}
-\ona{It is easy to see that $\Ener{\infty}$ is the pointwise limit of $\Ener{q}$. On a horizontal curve the two agree for every $q$; and if $\dot\gamma(t_0)\notin D$ for a continuously differentiable $\gamma$, then $\dot\gamma\notin D$ near $t_0$, and $\Ener{q}(\gamma)\to\infty$. Pointwise convergence, however, does not carry minimisers to minimisers: the minimisers of $F_n$ may converge to a point that does not minimise the pointwise limit (Figure~\ref{fig:ch10:gamma}). The right notion was introduced by De Giorgi \citep{DeGiorgi}; we use its sequential form, which is equivalent to the general one on first-countable spaces \citep{dalMaso}.}
+\ona{We work on the metric space $\Cxy$ of continuous curves from $x$ to $y$ with the uniform distance \eqref{eq:ch10:uniform}, and extend $\Ener{q}$ and $\Ener{\infty}$ by $+\infty$ to the curves that do not have finite energy (Definition~\ref{def:ch10:sobolev}). Functions $F_n$ converge \emph{pointwise} to $F$ if $F_n(x)\to F(x)$ for every fixed $x$. It is easy to see that $\Ener{\infty}$ is the pointwise limit of $\Ener{q}$: on a horizontal curve the two agree for every $q$, and on any other curve $\Ener{q}\to\infty$. Pointwise convergence, however, does not carry minimisers to minimisers: the minimisers of $F_n$ may converge to a point that does not minimise the pointwise limit (Figure~\ref{fig:ch10:gamma}). The right notion was introduced by De Giorgi \citep{DeGiorgi}. He defined it on general topological spaces; on a metric space, which is all we need, it takes the following form \citep{dalMaso}.}
 \begin{defn}[$\Gamma$-convergence]\label{def:ch10:gamma}
-Let $X$ be a first-countable topological space. Functionals $F_n:X\to\R\cup\{+\infty\}$ \emph{$\Gamma$-converge} to $F$ if for every $x\in X$: (i) $F(x)\le\liminf_nF_n(x_n)$ for every sequence $x_n\to x$; and (ii) there is a \emph{recovery sequence} $x_n\to x$ with $\limsup_nF_n(x_n)\le F(x)$.
+Let $X$ be a metric space. Functions $F_n:X\to\R\cup\{+\infty\}$ \emph{$\Gamma$-converge} to $F$ if for every $x\in X$: (i) $F(x)\le\liminf_nF_n(x_n)$ for every sequence $x_n\to x$; and (ii) there is a \emph{recovery sequence} $x_n\to x$ with $\limsup_nF_n(x_n)\le F(x)$.
 \end{defn}
 \begin{thm}[Fundamental theorem of $\Gamma$-convergence; \citealp{DeGiorgi,dalMaso}]\label{thm:ch10:fundamental}
 If $F_n\xrightarrow{\Gamma}F$ and $x_n$ minimises $F_n$, then every accumulation point of $\{x_n\}$ minimises $F$.
@@ -128,10 +288,11 @@ Let $x_{n_k}\to x$, and let $y\in X$ have the recovery sequence $y_n\to y$. Then
 \[
     F(x)\le\liminf_kF_{n_k}(x_{n_k})\le\liminf_kF_{n_k}(y_{n_k})\le\limsup_nF_n(y_n)\le F(y),
 \]
-by (i), by the minimality of $x_{n_k}$, and by (ii).
+by (i), by the minimality of $x_{n_k}$, by the rules for subsequences, and by (ii).
 \end{pf}
-In the words of \citet{Braides2006}, the definition was reverse-engineered, ``maieutically'', so that this theorem holds.}
+Condition (i) says that $F$ is no larger than the values of $F_n$ near $x$, a lower semicontinuity imposed jointly in the point and the index, and (ii) that it is no smaller than some of them. In the words of \citet{Braides2006}, the definition was reverse-engineered, ``maieutically'', so that the fundamental theorem holds.}
 \onp{\begin{itemize}
+    \item Energies on $\Cxy$, with the uniform distance; $+\infty$ off $H^1$.
     \item $\Gamma$-limit: a liminf inequality and a recovery sequence.
     \item Then limits of minimisers are minimisers; pointwise convergence does \emph{not} give this.
 \end{itemize}}
@@ -145,73 +306,58 @@ In the words of \citet{Braides2006}, the definition was reverse-engineered, ``ma
 \end{figure}}
 \end{frame}
 
-\begin{frame}\ft{Sobolev curves}
-\ona{The penalised energies are best regarded as functionals on curves whose velocities are merely square-integrable.}
-\begin{defn}[Sobolev curves; \citealp{Lewis2020}]\label{def:ch10:sobolev}
-$H^1([0,1],M)$ is the set of maps $\gamma:[0,1]\to M$ with $f\circ\gamma\in H^1([0,1],\R)$ for every smooth $f:M\to\R$. $H^1([0,1],M,x,y)$ fixes the end points, and $H^1([0,1],M,x,y,D)$ requires moreover that $\dot\gamma(t)\in D_{\gamma(t)}$ for almost every $t$. The topology is the coarsest for which all the semimetrics $\rho_{a,f}(\gamma_1,\gamma_2)=\norm{(f\circ\gamma_1)^{(a)}-(f\circ\gamma_2)^{(a)}}_{L^2}$, $a\in\{0,1\}$, are continuous.
-\end{defn}
-\ona{These are not vector spaces, but each $f$ gives a semimetric, a distance that may vanish between distinct points, and the family of semimetrics defines a topology as a family of seminorms does on a vector space. Through a Whitney embedding $\varphi:M\hookrightarrow\R^N$ finitely many functions, the coordinates of the embedding, suffice, so that the topology is given by a single semimetric; the space is then first countable, and Definition~\ref{def:ch10:gamma} applies. Convergence can be checked chart by chart once a uniform convergence has localised the curves. It is nevertheless awkward to apply the fundamental theorem on $H^1$ directly, and we instead extend $\Ener{q}$ and $\Ener{\infty}$ by $+\infty$ to the space $\Cxy$ of continuous curves from $x$ to $y$, with the metric of uniform convergence $d_{C^0}(\sigma_1,\sigma_2)=\sup_td_g(\sigma_1(t),\sigma_2(t))$.}
-\onp{\begin{itemize}\setlength\itemsep{0.4em}
-    \item $H^1$ curves in $M$ through test functions; a Whitney embedding makes the topology pseudometrisable.
-    \item Work on $\Cxy$ with the uniform metric; extend the energies by $+\infty$ off $H^1$.
-\end{itemize}}
-\end{frame}
-
 \begin{frame}\ft{The energies $\Gamma$-converge}\mop{\small}
 \begin{lem}[Lower semicontinuity]\label{lem:ch10:lsc}
 For fixed $q$, if $\sigma_j\to\sigma$ uniformly, then $\Ener{q}(\sigma)\le\liminf_j\Ener{q}(\sigma_j)$.
 \end{lem}
-\ona{\begin{pf}
-We may assume that the energies are bounded. Uniform convergence lets us cut $[0,1]$ into finitely many intervals on each of which all the curves, from some index on, lie in one chart with compact closure, where $\gq$ is uniformly elliptic. There the coordinate velocities are bounded in $L^2$, so a subsequence converges weakly, and its limit is the velocity of $\sigma$; in particular $\sigma\in H^1$. Replacing the coefficients $\gq(\sigma_j)$ by $\gq(\sigma)$ costs a vanishing amount, by uniform continuity, and a norm is weakly lower semicontinuous.
+\ona{\begin{pf}[Sketch]
+We may assume that the lower limit is finite and, passing to a subsequence, that the energies converge to it. The velocities $\dot\sigma_j$ are then bounded in mean square, and by the fact (a) of Section~\ref{sec:ch10:analysis} a further subsequence converges weakly to some $v$. Letting $j\to\infty$ in $\sigma_j(t)=\sigma_j(0)+\int_0^t\dot\sigma_j$ shows that $\sigma(t)=\sigma(0)+\int_0^tv$, so that $\sigma$ has finite energy, with the velocity $v$. The energy is a weighted mean square of the velocity, with weights, the matrices of $\gq$ along the curves, that converge uniformly, since the curves do and the metric is continuous; and a mean square can only drop in a weak limit, by (b).
 \end{pf}}
 \begin{lem}[Monotone convergence]\label{lem:ch10:monotone}
-For every $\sigma\in\Cxy$, $q\mapsto\Ener{q}(\sigma)$ is nondecreasing with $\sup_q\Ener{q}(\sigma)=\Ener{\infty}(\sigma)$.
+For every $\sigma\in\Cxy$ the energy $\Ener{q}(\sigma)$ does not decrease as $q$ grows, and $\sup_q\Ener{q}(\sigma)=\Ener{\infty}(\sigma)$.
 \end{lem}
 \ona{\begin{pf}
-Monotonicity follows from $\gq\le g_{q'}$ for $q\le q'$. If $\sigma\notin H^1$ both sides are infinite; if $\sigma$ is horizontal, $\Ener{q}(\sigma)=\Ener{\infty}(\sigma)$ for all $q$; otherwise the integrand grows without bound on a set of positive measure, and monotone convergence gives $\Ener{q}(\sigma)\nearrow\infty$.
+Monotonicity follows from $\gq(v,v)\le g_{q'}(v,v)$ for $q\le q'$. If $\sigma$ does not have finite energy, both sides are infinite; if $\sigma$ is horizontal, $\Ener{q}(\sigma)=\Ener{\infty}(\sigma)$ for all $q$; otherwise $\Pperp\dot\sigma\ne0$ on a set of positive total length, so that $\int_0^1g(\Pperp\dot\sigma,\Pperp\dot\sigma)\,\mathrm dt>0$, and $\Ener{q}(\sigma)\ge\tfrac q2\int_0^1g(\Pperp\dot\sigma,\Pperp\dot\sigma)\,\mathrm dt$ grows without bound.
 \end{pf}}
 \begin{thm}[$\Gamma$-convergence on $\Cxy$; \citealp{lawrence2026penalised}]\label{thm:ch10:gammaC0}
 $\Ener{q}\xrightarrow{\Gamma}\Ener{\infty}$ on $(\Cxy,d_{C^0})$ as $q\to\infty$.
 \end{thm}
 \ona{\begin{pf}
-Let $q_j\to\infty$ and $\sigma_j\to\sigma$ uniformly. For each fixed $r$, $\Ener{q_j}(\sigma_j)\ge\Ener{r}(\sigma_j)$ once $q_j\ge r$, so that $\liminf_j\Ener{q_j}(\sigma_j)\ge\Ener{r}(\sigma)$ by Lemma~\ref{lem:ch10:lsc}; the supremum over $r$ is $\Ener{\infty}(\sigma)$ by Lemma~\ref{lem:ch10:monotone}. The constant sequence $\sigma_j=\sigma$ is a recovery sequence.
+Let $q_j\to\infty$ and $\sigma_j\to\sigma$ uniformly. For each fixed $r$, $\Ener{q_j}(\sigma_j)\ge\Ener{r}(\sigma_j)$ once $q_j\ge r$, so that $\liminf_j\Ener{q_j}(\sigma_j)\ge\Ener{r}(\sigma)$ by Lemma~\ref{lem:ch10:lsc}; the supremum over $r$ is $\Ener{\infty}(\sigma)$ by Lemma~\ref{lem:ch10:monotone}. This is (i). The constant sequence $\sigma_j=\sigma$ is a recovery sequence, since $\Ener{q_j}(\sigma)\le\Ener{\infty}(\sigma)$.
 \end{pf}}
-\onp{\begin{itemize}
-    \item The liminf inequality is lower semicontinuity jointly in the curve and in $q$; the recovery sequence is constant.
-    \item The $\Gamma$-limit of a nondecreasing family of l.s.c.\ functionals is their pointwise supremum \citep{dalMaso}.
-\end{itemize}}
+\onp{The $\Gamma$-limit of an increasing family of l.s.c.\ functionals is their pointwise supremum \citep{dalMaso}.}
 \end{frame}
 
 \section{Convergence of penalised geodesics}\label{sec:ch10:convergence}
 
 \begin{frame}\ft{The main theorem}
 \begin{thm}[Convergence of penalised geodesics; \citealp{lawrence2026penalised}]\label{thm:ch10:penalised}
-Let $(M,g)$ be connected and complete, $D\subset TM$ bracket-generating, and $x,y\in M$, and for each $q\in\Npos$ let $\gamma_q$ minimise $\Ener{q}$ over $\Cxy$, that is, be a minimising $\gq$-geodesic of constant speed. Then there are $q_j\to\infty$ and a minimiser $\gamma$ of $\Ener{\infty}$ over $\Cxy$, a horizontal curve of constant speed, such that
+Let $(M,g)$ be connected and complete, $D$ a bracket-generating distribution, and $x,y\in M$, and for each $q\in\Npos$ let $\gamma_q$ minimise $\Ener{q}$ over $\Cxy$, that is, be a minimising $\gq$-geodesic of constant speed. Then there are $q_j\to\infty$ and a minimiser $\gamma$ of $\Ener{\infty}$ over $\Cxy$, a horizontal curve of constant speed, such that
 \begin{enumerate}
     \item[(i)] $\gamma_{q_j}\to\gamma$ in $H^1([0,1],M)$, and in particular uniformly;
     \item[(ii)] $\Ener{q_j}(\gamma_{q_j})\to\Ener{\infty}(\gamma)=\min\Ener{\infty}$ and $l_{q_j}(\gamma_{q_j})\to l_\infty(\gamma)$;
     \item[(iii)] $q_j\int_0^1g(\Pperp\dot\gamma_{q_j},\Pperp\dot\gamma_{q_j})\,\mathrm{d}t\to0$.
 \end{enumerate}
-Moreover $\min_{\Cxy}\Ener{q}\nearrow\min_{\Cxy}\Ener{\infty}=\tfrac12\dinf(x,y)^2$ as $q\to\infty$.
+Moreover $\min_{\Cxy}\Ener{q}$ increases to $\min_{\Cxy}\Ener{\infty}=\tfrac12\dinf(x,y)^2$ as $q\to\infty$.
 \end{thm}
-\ona{Statement (i) says that the curves converge together with their velocities, which for a control problem are the controls; (ii) that lengths and energies converge, recovering $d_q\to\dinf$; and (iii) that the forbidden part of the velocity vanishes faster than $q^{-1/2}$ in $L^2$. The proof, in three steps, occupies the next frame. Figure~\ref{fig:ch10:penalised} shows the theorem at work for the qubit of \Chap~\ref{C.GeometryControl}, for which every $\gq$-geodesic can be written down: the Euler--Arnold equation of this right-invariant metric keeps the penalised component $w_z$ of the velocity constant and turns the other two at the rate $(q-1)w_z$, so that $U(t)=\ee^{-t(q-1)A_{\mathfrak k}}\ee^{t(A_{\mathfrak p}+qA_{\mathfrak k})}$, in the notation of Theorem~\ref{thm:ch09:kp}. For the target $\ee^{-\imath\pi\sigma_z/4}$ the minimiser is the direct route up to $q=4$; there a circle of twisted geodesics branches off it, without any jump, and closes in on the sub-Riemannian geodesic of \Chap~\ref{C.GeometryControl}, the curves and their controls approaching their limits like $1/q$.}
+\ona{Statement (i) says that the curves converge together with their velocities, which for a control problem are the controls; (ii) that lengths and energies converge, recovering $d_q\to\dinf$; and (iii) that the forbidden part of the velocity is $o(q^{-1/2})$ in mean square. The passage to a subsequence $q_j$, which is spelt out in Proposition~\ref{prop:ch10:full}, is the price of having no uniqueness. The proof, in three steps, occupies the next frame. Figure~\ref{fig:ch10:penalised} shows the theorem at work for the qubit of \Chap~\ref{C.GeometryControl}, for which every $\gq$-geodesic can be written down from the spinning top of Section~\ref{sec:ch10:constraints}: $w_z$ is constant and $(w_x,w_y)$ turns at the rate $(q-1)w_z$, so that $U(t)=\ee^{-t(q-1)A_{\mathfrak k}}\ee^{t(A_{\mathfrak p}+qA_{\mathfrak k})}$, in the notation of Theorem~\ref{thm:ch09:kp}. For the target $\ee^{-\imath\pi\sigma_z/4}$ the minimiser is the direct route up to $q=4$; there a circle of twisted geodesics branches off it, without any jump, and closes in on the sub-Riemannian geodesic of \Chap~\ref{C.GeometryControl}, the curves and their controls approaching their limits like $1/q$.}
 \onp{\begin{itemize}
-    \item (i) curves \emph{and velocities} converge; (ii) energies and lengths; (iii) the forbidden part is $o(q^{-1/2})$ in $L^2$.
+    \item (i) curves \emph{and velocities} converge; (ii) energies and lengths; (iii) the forbidden part is $o(q^{-1/2})$ in mean square.
 \end{itemize}}
 \end{frame}
 
 \begin{frame}\ft{The proof in three steps}\mop{\small}
-\ona{\emph{Step 1: a uniformly convergent subsequence.} Chow--Rashevskii gives a horizontal curve $\sigma$ from $x$ to $y$ of constant speed, with $C:=\Ener{\infty}(\sigma)<\infty$, and $\Ener{q}(\sigma)=C$ for every $q$. Since $\gamma_q$ minimises $\Ener{q}$ and $g\le\gq$,}
+\ona{\emph{Step 1: a uniformly convergent subsequence.} The theorem of Chow and Rashevskii gives a horizontal curve $\sigma$ from $x$ to $y$ of constant speed, with $C:=\Ener{\infty}(\sigma)<\infty$, and $\Ener{q}(\sigma)=C$ for every $q$. Since $\gamma_q$ minimises $\Ener{q}$ and $g\le\gq$,}
 \begin{equation}\label{eq:ch10:energybound}
     \tfrac12\int_0^1g(\dot\gamma_q,\dot\gamma_q)\,\mathrm{d}t\le\Ener{q}(\gamma_q)\le\Ener{q}(\sigma)=C,\qquad d_g\big(\gamma_q(s),\gamma_q(t)\big)\le\sqrt{2C}\,\abs{t-s}^{1/2},
 \end{equation}
-\ona{the second by the Cauchy--Schwarz inequality. The family is therefore uniformly H\"older continuous, and its images lie in the closed ball of radius $\sqrt{2C}$ about $x$, which is compact by the theorem of Hopf and Rinow; the theorem of Arzel\`a and Ascoli gives $q_j\to\infty$ with $\gamma_{q_j}\to\gamma\in\Cxy$ uniformly.}
+\ona{the second by the Cauchy--Schwarz inequality, as in \eqref{eq:ch10:cs}, applied on the interval from $s$ to $t$. The curves $\gamma_q$ therefore satisfy one and the same \emph{H\"older condition}: none of them can move far in a short time. Their points lie in the closed ball of radius $\sqrt{2C}$ about $x$, which is compact by Theorem~\ref{thm:ch10:hopfrinow}. The theorem of Arzel\`a and Ascoli, which is the counterpart for curves of the theorem of Bolzano and Weierstrass, says that a sequence of curves that lie in one compact set and satisfy one H\"older condition has a uniformly convergent subsequence. It gives $q_j\to\infty$ with $\gamma_{q_j}\to\gamma\in\Cxy$ uniformly.}
 \ona{\endgraf\emph{Step 2: the limit is a minimiser.} By Theorem~\ref{thm:ch10:gammaC0} and the fundamental theorem, $\gamma$ minimises $\Ener{\infty}$; testing against $\sigma$ shows $\Ener{\infty}(\gamma)\le C<\infty$, so $\gamma$ is horizontal. The energies converge: $\Ener{q_j}(\gamma_{q_j})\le\Ener{q_j}(\gamma)=\Ener{\infty}(\gamma)$, while the liminf inequality gives the reverse.}
-\ona{\endgraf\emph{Step 3: convergence in $H^1$.} Since $\Ener{1}(\gamma_{q_j})\le\Ener{q_j}(\gamma_{q_j})\to\Ener{\infty}(\gamma)=\Ener{1}(\gamma)$ and $\Ener{1}$ is lower semicontinuous, $\Ener{1}(\gamma_{q_j})\to\Ener{1}(\gamma)$, and then $\Ener{q_j}(\gamma_{q_j})-\Ener{1}(\gamma_{q_j})=\tfrac{q_j-1}2\int g(\Pperp\dot\gamma_{q_j},\Pperp\dot\gamma_{q_j})\to0$, which is (iii). In the charts of Lemma~\ref{lem:ch10:lsc} the velocities converge weakly in $L^2$ and their norms converge, so that they converge strongly, by the property of Radon and Riesz: $\norm{v_j-v}^2=\norm{v_j}^2-2\inner{v_j}{v}+\norm v^2\to0$. This is (i). For (ii), a horizontal curve of least energy has constant speed, so $\min\Ener{\infty}=\tfrac12\dinf(x,y)^2$, and $l_q^2=2\Ener{q}$ along the constant-speed geodesics $\gamma_q$.}
+\ona{\endgraf\emph{Step 3: convergence in $H^1$.} Since $\Ener{1}(\gamma_{q_j})\le\Ener{q_j}(\gamma_{q_j})\to\Ener{\infty}(\gamma)=\Ener{1}(\gamma)$ and $\Ener{1}$ is lower semicontinuous, $\Ener{1}(\gamma_{q_j})\to\Ener{1}(\gamma)$, and then $\Ener{q_j}(\gamma_{q_j})-\Ener{1}(\gamma_{q_j})=\tfrac{q_j-1}2\int g(\Pperp\dot\gamma_{q_j},\Pperp\dot\gamma_{q_j})\to0$, which is (iii). As in the proof of Lemma~\ref{lem:ch10:lsc}, the velocities converge weakly, and since $\Ener{1}$ is their mean square, their norms converge too. By the property (c) of Radon and Riesz they converge in mean square, which is (i). For (ii), a horizontal curve of least energy has constant speed, so $\min\Ener{\infty}=\tfrac12\dinf(x,y)^2$, and $l_q^2=2\Ener{q}$ along the constant-speed geodesics $\gamma_q$.}
 \onp{\begin{itemize}\setlength\itemsep{0.4em}
-    \item Step 1: the energy bound \eqref{eq:ch10:energybound} makes $\{\gamma_q\}$ H\"older-equicontinuous in a compact ball: Arzel\`a--Ascoli.
+    \item Step 1: the energy bound \eqref{eq:ch10:energybound} gives one H\"older condition for all $\gamma_q$, in a compact ball: Arzel\`a--Ascoli.
     \item Step 2: $\Gamma$-convergence: the limit minimises, hence is horizontal; the energies converge.
-    \item Step 3: weak convergence $+$ convergence of norms $=$ strong convergence (Radon--Riesz): $H^1$.
+    \item Step 3: weak convergence $+$ convergence of norms $=$ convergence in mean square (Radon--Riesz): $H^1$.
 \end{itemize}}
 \end{frame}
 
@@ -219,7 +365,7 @@ Moreover $\min_{\Cxy}\Ener{q}\nearrow\min_{\Cxy}\Ener{\infty}=\tfrac12\dinf(x,y)
 \onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch10_penalised.tex}}\end{center}}
 \ona{\begin{figure}[tbp]\centering
 \resizebox{\linewidth}{!}{\input{figures/ch10_penalised.tex}}
-\caption{Penalised geodesics of $\SU[2]$ converge to a sub-Riemannian one. The qubit of Figure~\ref{fig:ch09:subriemann}, with the field in the $xy$-plane cheap and $\sigma_z$ penalised by $q$, $\gq=w_x^2+w_y^2+qw_z^2$, and the target $V=\ee^{-\imath\pi\sigma_z/4}$ reached in unit time. (a) The minimising $\gq$-geodesics, drawn by their rotation vectors. Up to $q=4$ the minimiser is the direct route up the $z$-axis (gold). Beyond $q=4$ it is one of a circle of twisted routes, drawn for $q=4.5$, $6$, $8$, $16$ and $64$ (blue, darker for larger $q$), which close in on the sub-Riemannian geodesic of Figure~\ref{fig:ch09:subriemann} (red). (b) Their controls. The field in the plane turns through $\tfrac{3\pi}2$ at the same rate for every $q>4$, along arcs whose radius $w_p$ grows to $\dinf=4.156$, while the penalised part $w_z=\tfrac{3\pi}{2(q-1)}$ vanishes. (c) The uniform distance of the curves from their limit, and the $L^2$ distance of the controls, both decay like $1/q$. Generated by \texttt{code/ch10\_penalised.py}.}\label{fig:ch10:penalised}
+\caption{Penalised geodesics of $\SU[2]$ converge to a sub-Riemannian one. The qubit of Figure~\ref{fig:ch09:subriemann}, with the field in the $xy$-plane cheap and $\sigma_z$ penalised by $q$, $\gq=w_x^2+w_y^2+qw_z^2$, and the target $V=\ee^{-\imath\pi\sigma_z/4}$ reached in unit time. (a) The minimising $\gq$-geodesics, drawn by their rotation vectors. Up to $q=4$ the minimiser is the direct route up the $z$-axis (gold). Beyond $q=4$ it is one of a circle of twisted routes, drawn for $q=4.5$, $6$, $8$, $16$ and $64$ (blue, darker for larger $q$), which close in on the sub-Riemannian geodesic of Figure~\ref{fig:ch09:subriemann} (red). (b) Their controls. The field in the plane turns through $\tfrac{3\pi}2$ at the same rate for every $q>4$, along arcs whose radius $w_p$ grows to $\dinf=4.156$, while the penalised part $w_z=\tfrac{3\pi}{2(q-1)}$ vanishes. (c) The uniform distance of the curves from their limit, and the mean-square distance of the controls, both decay like $1/q$. Generated by \texttt{code/ch10\_penalised.py}.}\label{fig:ch10:penalised}
 \end{figure}}
 \end{frame}
 
@@ -233,12 +379,12 @@ For every integer $q\ge2$,
 \begin{equation}\label{eq:ch10:apriori}
     \int_0^1 g(\Pperp\dot\gamma_q,\Pperp\dot\gamma_q)\,\mathrm{d}t\ \le\ \frac{2\min\Ener{\infty}-d_g(x,y)^2}{q-1},
 \end{equation}
-so that the normal part of $\dot\gamma_q$ vanishes in $L^2$ at the rate $\bigO{q^{-1/2}}$, with a constant that depends only on $x$, $y$, $g$ and $D$.
+so that the part of $\dot\gamma_q$ outside $D$ vanishes in mean square at the rate $\bigO{q^{-1/2}}$, with a constant that depends only on $x$, $y$, $g$ and $D$.
 \end{propn}
 \ona{\begin{pf}
-By \eqref{eq:ch10:gq} the left-hand side is $2(\Ener{q}(\gamma_q)-\Ener{1}(\gamma_q))/(q-1)$. Testing against a horizontal minimiser gives $\Ener{q}(\gamma_q)\le\min\Ener{\infty}$, and the Cauchy--Schwarz inequality gives $\Ener{1}(\gamma_q)\ge\tfrac12d_g(x,y)^2$.
+By \eqref{eq:ch10:gq} the left-hand side is $2(\Ener{q}(\gamma_q)-\Ener{1}(\gamma_q))/(q-1)$. Testing against a horizontal minimiser gives $\Ener{q}(\gamma_q)\le\min\Ener{\infty}$, and \eqref{eq:ch10:cs} gives $\Ener{1}(\gamma_q)\ge\tfrac12l_1(\gamma_q)^2\ge\tfrac12d_g(x,y)^2$.
 \end{pf}
-Proposition~\ref{prop:ch10:full}(i) follows by applying the main theorem to any sequence along which the distance stayed bounded away from zero; together with (ii), it also gives $q\int g(\Pperp\dot\gamma_q,\Pperp\dot\gamma_q)\to0$ for the full sequence. Figure~\ref{fig:ch10:violation} shows the bookkeeping for the qubit. There the violation is $(3\pi/2)^2/(q-1)^2$ beyond $q=4$, so that it decays like $q^{-2}$, faster than the bound, which it never exceeds half of: the bound is a worst case, valid for every manifold, distribution and pair of end points, and need not be sharp in any one of them.}
+The bound is called a priori because it can be computed before any geodesic is: it needs only the two distances. Proposition~\ref{prop:ch10:full}(i) follows by applying the main theorem to any sequence along which the distance stayed bounded away from zero; together with (ii), it also gives $q\int g(\Pperp\dot\gamma_q,\Pperp\dot\gamma_q)\to0$ for the full sequence. Figure~\ref{fig:ch10:violation} shows the bookkeeping for the qubit. There the violation is $(3\pi/2)^2/(q-1)^2$ beyond $q=4$, so that it decays like $q^{-2}$, faster than the bound, which it never exceeds half of: the bound is a worst case, valid for every manifold, distribution and pair of end points, and need not be sharp in any one of them.}
 \onp{Several minimisers need subsequences, but the whole family approaches the minimisers; the rate \eqref{eq:ch10:apriori} uses the data alone.}
 \end{frame}
 
@@ -268,70 +414,134 @@ Proposition~\ref{prop:ch10:full}(i) follows by applying the main theorem to any 
 \section{Drift: the geometric interaction picture}\label{sec:ch10:drift}
 
 \begin{frame}\ft{Control problems with a drift}\mop{\small}
-\ona{A control problem usually has a drift. Let $X$ be a time-dependent vector field on $M$, the drift, and consider}
+\ona{A control problem usually has a drift, a part of the motion that we do not control, such as the Hamiltonian $-\tfrac\omega2\sigma_z$ of the driven qubit. In quantum mechanics a known drift is removed by passing to the interaction picture, or rotating frame. If $\dot U=-\imath\big(H_d+H_c(t)\big)U$, then $U_I(t)=\ee^{\imath H_dt}U(t)$ satisfies}
+\begin{equation}\label{eq:ch10:rotating}
+    \dot U_I=-\imath H_I(t)\,U_I,\qquad H_I(t)=\ee^{\imath H_dt}H_c(t)\,\ee^{-\imath H_dt},
+\end{equation}
+\ona{as one checks by differentiating the product, and $U_I(T)$ must equal $\ee^{\imath H_dT}V$ when $U(T)$ equals $V$. The drift has disappeared, at the price of a control Hamiltonian that turns with time and a target that has been turned. This section does the same on a manifold, and asks when the result is again a geodesic problem, to which the main theorem applies. The reader may keep the qubit in mind throughout; Figures~\ref{fig:ch10:driftframe} and~\ref{fig:ch10:interaction} show it.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Qubit: $U_I=\ee^{\imath H_dt}U$ obeys \eqref{eq:ch10:rotating}; the drift is gone, the control turns, the target is $\ee^{\imath H_dT}V$.
+\end{itemize}}
+\ona{\endgraf In general, let $X$ be a time-dependent vector field on $M$, the drift, and consider}
 \begin{equation}\label{eq:ch10:drift}
     \min_{(Y,\gamma)}\int_0^1 g\big(Y(t),Y(t)\big)\,\mathrm{d}t\quad\text{subject to}\quad
     \begin{aligned}[t]&\dot\gamma=X(t,\gamma)+Y(t),\\ &\gamma(0)=x,\quad\gamma(1)=y,\end{aligned}
 \end{equation}
-\ona{where the control $Y$, a vector field along $\gamma$, is either confined to $D$, in the hard problem, or free but charged by $\gq$ instead of $g$, in the soft one. The cost is the energy that the control adds to the motion. In quantum mechanics one removes a known part of the Hamiltonian by passing to the interaction picture, and the same can be done on a manifold.}
+\ona{where the control $Y(t)$, a tangent vector at $\gamma(t)$ for each $t$, is either confined to $D$, in the hard problem, or free but charged by $\gq$ instead of $g$, in the soft one. The cost is the energy that the control adds to the motion. For the qubit, $X(U)=A_dU$ and $Y=A_cU$ with $A_d=-\imath H_d$ and $A_c=-\imath H_c$. What plays the part of the propagator $\ee^{-\imath H_dt}$ of the drift is the \emph{flow} of $X$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item In general: $\dot\gamma=X+Y$; minimise $\int g(Y,Y)$; $Y\in D$ (hard) or charged by $\gq$ (soft).
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{The flow of the drift}
 \begin{defn}[Assumption on the flow]\label{def:ch10:flow}
-$X$ is smooth, and its evolution operator, the solution of
+$X$ is smooth, and its flow, the solution of
 \[
     \dd t\varphi_{t,s}(p)=X\big(t,\varphi_{t,s}(p)\big),\qquad\varphi_{s,s}(p)=p,
 \]
-exists on $[0,1]$ from every initial time $s$. Then each $\varphi_t:=\varphi_{t,0}$ is a diffeomorphism, with inverse $\varphi_{0,t}$.
+exists on $[0,1]$ from every initial time $s$ and every initial point $p$. Then each $\varphi_t:=\varphi_{t,0}$ is a \emph{diffeomorphism}, a smooth map of $M$ onto $M$ with a smooth inverse, and its inverse is $\varphi_{0,t}$.
 \end{defn}
-\ona{Existence from every initial time, and not only from $t=0$, is what makes $\varphi_t$ invertible: the flow of $X(x)=-\ee^x$ on $\R$ exists for all positive times, but its time-$t$ map is a diffeomorphism onto a proper subset of the line.}
+\ona{The map $\varphi_{t,s}$ carries the point at time $s$ to the point at time $t$, as the propagator of \Chap~\ref{C.Closed} carries the state; for the qubit $\varphi_{t,s}(U)=\ee^{(t-s)A_d}U$, a multiplication on the left. A diffeomorphism is to $M$ what a unitary is to the states: it moves every point, and can be undone. Existence from every initial time, and not only from $t=0$, is what makes $\varphi_t$ invertible. The flow of $X(x)=-\ee^x$ on $\R$, for instance, is $\varphi_t(x)=-\log(\ee^{-x}+t)$, which exists for all positive times; but for $t>0$ it maps $\R$ onto the half-line $x<-\log t$ only, and so has no inverse defined on all of $\R$.}
 \onp{\begin{itemize}\setlength\itemsep{0.4em}
-    \item $\dot\gamma=X+Y$; minimise the energy $\int g(Y,Y)$ of the control; $Y\in D$ (hard) or charged by $\gq$ (soft).
-    \item As in quantum mechanics: remove the drift by an interaction picture.
+    \item The flow $\varphi_{t,s}$ of the drift plays the propagator; for the qubit $\varphi_{t,s}(U)=\ee^{(t-s)A_d}U$.
+    \item A \alert{diffeomorphism} is to $M$ what a unitary is to the states: it moves every point, and can be undone.
+    \item $X(x)=-\ee^x$: the flow exists for $t>0$, but $\varphi_t$ is not onto $\R$.
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{The geometric interaction picture}
+\begin{frame}\ft{Moving velocities and metrics by a map}\mop{\small}
+\ona{To transform the problem we need to know what a diffeomorphism $\varphi$ does to velocities and to metrics. It carries a curve $\gamma$ to the curve $\varphi\circ\gamma$, and by the chain rule the velocity $\dot\gamma(t)$ at $x=\gamma(t)$ to the velocity $(\mathrm d\varphi)_x\dot\gamma(t)$ at $\varphi(x)$. The \emph{differential} $(\mathrm d\varphi)_x:T_xM\to T_{\varphi(x)}M$ is the linear map given by the Jacobian matrix of $\varphi$ at $x$.}
+\begin{defn}[Pulled-back metrics, isometries and homotheties]\label{def:ch10:pullback}
+The \emph{pull-back} $\varphi^*g$ of a metric $g$ by a diffeomorphism $\varphi$ is the metric
+\[
+    (\varphi^*g)_x(v,w)=g_{\varphi(x)}\big((\mathrm d\varphi)_xv,(\mathrm d\varphi)_xw\big),
+\]
+which measures a velocity at $x$ by the $g$-length of its image at $\varphi(x)$, so that the $\varphi^*g$-length of a curve $\gamma$ is the $g$-length of $\varphi\circ\gamma$. The map $\varphi$ is an \emph{isometry} if $\varphi^*g=g$, and a \emph{homothety} if $\varphi^*g=c^2g$ for a constant $c>0$, so that it multiplies all lengths by $c$.
+\end{defn}
+\ona{A small circle about $x$, of radius $r$, is carried by $\varphi$ to a small closed curve about $\varphi(x)$, very nearly the image of the circle under the linear map $(\mathrm d\varphi)_x$. For an isometry it is again a circle of radius $r$; for a homothety, a circle of radius $cr$; otherwise, in general, an ellipse. In $\R^m$ the rotations and translations are isometries, and $x\mapsto cx$ is a homothety. On $\SU[N]$ the \emph{left translation} $L_W(U)=WU$ by a fixed unitary $W$ has the differential $XU\mapsto WXU=(WXW^\dagger)\,WU$: in the terms of \eqref{eq:ch10:tangent} it turns the element $X$ of the Lie algebra into its conjugate $\Ad_WX=WXW^\dagger$. Since $\Tr\big((WXW^\dagger)^\dagger WYW^\dagger\big)=\Tr(X^\dagger Y)$, it is an isometry of the bi-invariant metric. A distribution is moved in the same way: $(\mathrm d\varphi)^{-1}D$ is the distribution whose subspace at $x$ consists of the vectors that $(\mathrm d\varphi)_x$ carries into $D_{\varphi(x)}$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Differential $(\mathrm d\varphi)_x$: the Jacobian, carrying velocities at $x$ to velocities at $\varphi(x)$.
+    \item Small circles go to circles of the same size (isometry), to larger or smaller circles (homothety), or to ellipses.
+    \item $\SU[N]$: $L_W(U)=WU$ turns $X$ into $\Ad_WX=WXW^\dagger$, an isometry of $\Tr(X^\dagger Y)$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Killing fields}
+\ona{A drift is given as a vector field, not as a flow, and we should like to recognise from the field alone whether its flow consists of isometries. The tool is the \emph{Lie derivative} of the metric along $X$,}
+\begin{equation}\label{eq:ch10:liederiv}
+    \mathcal L_Xg=\dd t\,\varphi_t^*g\,\Big|_{t=0},
+\end{equation}
+\ona{where $\varphi_t$ is the flow of $X$: it is the rate at which the metric changes as seen by an observer carried along by the flow, and it extends to metrics the Lie derivative $\mathcal L_VW=[V,W]$ of vector fields (\Chap~\ref{C.Closed}). For the Euclidean metric of $\R^m$ and a linear field $X(x)=Bx$ it is the matrix $B+B^{\mathsf T}$. A field with $\mathcal L_Xg=0$ is a \emph{Killing field}, after Wilhelm Killing; its flow consists of isometries. A field with $\mathcal L_Xg=\mu g$ for a number $\mu$ is an \emph{infinitesimal homothety}; its flow consists of homotheties.}
+\ona{\endgraf Figure~\ref{fig:ch10:flows} shows three linear fields on the plane. The rotation $X(x,y)=(-y,x)$ has $B+B^{\mathsf T}=0$: it is a Killing field, and its flow carries circles to circles of the same size. The dilation $X(x)=x$ has $\mathcal L_Xg=2g$: its flow $\varphi_t(x)=\ee^tx$ multiplies all lengths by $\ee^t$. The shear $X(x,y)=(y,0)$ has $\mathcal L_Xg=\big(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\big)$, which is no multiple of $g$, and its flow turns circles into ellipses. The figure also follows the horizontal directions, a distribution $D$: the rotation turns them, while the dilation and the shear carry horizontal segments to horizontal segments. In the language of brackets, $[X,V]$ is a section of $D$ for every section $V$ of $D$ in the last two cases, and not in the first; this is the second condition we shall need.}
+\onp{\begin{itemize}\setlength\itemsep{0.4em}
+    \item $\mathcal L_Xg=\dd t\varphi_t^*g|_{t=0}$: how the metric changes along the flow. For $X(x)=Bx$ on $\R^m$: $B+B^{\mathsf T}$.
+    \item \alert{Killing field}: $\mathcal L_Xg=0$, a flow of isometries, e.g.\ a rotation. $\mathcal L_Xg=\mu g$: homotheties, e.g.\ $X(x)=x$.
+    \item Also: does the flow carry the directions of $D$ to directions of $D$?
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Isometries and homotheties, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch10_flows.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch10_flows.tex}}
+\caption{Three flows on the plane, with the Euclidean metric and the distribution $D$ of horizontal directions. In each panel a small circle and a short horizontal segment (red) at the point $p$ are carried by the flow (dashed) to two later times, drawn darker; the grey arrows are the vector field. (a) The rotation $X(x,y)=(-y,x)$, a Killing field, $\mathcal L_Xg=0$, at the times $0$, $\pi/3$ and $2\pi/3$: the circles stay circles of the same radius, so that the flow consists of isometries, but the segments turn, so that the flow does not preserve $D$, and indeed $[X,\partial_x]=-\partial_y$. (b) The dilation $X(x)=x$ at the times $0$, $\tfrac12$ and $1$: $\mathcal L_Xg=2g$, the circles grow by the factor $\ee^t$, and the segments stay horizontal. Both conditions of a symmetric drift hold, with $\mu=2$; this is possible only because the plane is flat and not compact. (c) The shear $X(x,y)=(y,0)$ at the times $0$, $1$ and $2$: the segments stay horizontal, and of the same length, but the circles become ellipses, since $\mathcal L_Xg=\big(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\big)$ is no multiple of $g$. Generated by \texttt{code/ch10\_flows.py}.}\label{fig:ch10:flows}
+\end{figure}}
+\end{frame}
+
+\begin{frame}\ft{The geometric interaction picture}\mop{\small}
 \begin{propn}[Geometric interaction picture; \citealp{lawrence2026penalised}]\label{prop:ch10:interaction}
-For an admissible pair $(Y,\gamma)$ set $\zeta(t)=\varphi_t^{-1}(\gamma(t))$ and $\tilde Y(t)=(\mathrm d\varphi_t^{-1})_{\gamma(t)}Y(t)$. Then $\zeta\in H^1$, $\zeta(0)=x$, $\zeta(1)=\varphi_1^{-1}(y)$, and $\dot\zeta=\tilde Y$ almost everywhere; conversely, every such $\zeta$ comes from an admissible pair. Moreover $g(Y,Y)=(\varphi_t^*g)(\tilde Y,\tilde Y)$ and $\gq(Y,Y)=(\varphi_t^*\gq)(\tilde Y,\tilde Y)$.
+For an admissible pair $(Y,\gamma)$ set $\zeta(t)=\varphi_t^{-1}(\gamma(t))$ and $\tilde Y(t)=(\mathrm d\varphi_t^{-1})_{\gamma(t)}Y(t)$. Then $\zeta$ has finite energy, $\zeta(0)=x$, $\zeta(1)=\varphi_1^{-1}(y)$, and $\dot\zeta=\tilde Y$ at almost every $t$; conversely, every such $\zeta$ comes from an admissible pair. Moreover $g(Y,Y)=(\varphi_t^*g)(\tilde Y,\tilde Y)$ and $\gq(Y,Y)=(\varphi_t^*\gq)(\tilde Y,\tilde Y)$.
 \end{propn}
 \ona{\begin{pf}
-Differentiating $\gamma=\varphi_t(\zeta)$ gives $\dot\gamma=\partial_t\varphi_t|_\zeta+(\mathrm d\varphi_t)_\zeta\dot\zeta=X(t,\gamma)+(\mathrm d\varphi_t)_\zeta\dot\zeta$, and comparison with $\dot\gamma=X+Y$ gives $(\mathrm d\varphi_t)_\zeta\dot\zeta=Y$. The converse is the same computation read backwards, and the identities of the costs are the definition of the pulled-back metric.
+Differentiating $\gamma=\varphi_t(\zeta)$ by the chain rule gives $\dot\gamma=\partial_t\varphi_t|_\zeta+(\mathrm d\varphi_t)_\zeta\dot\zeta=X(t,\gamma)+(\mathrm d\varphi_t)_\zeta\dot\zeta$, and comparison with $\dot\gamma=X+Y$ gives $(\mathrm d\varphi_t)_\zeta\dot\zeta=Y$. The converse is the same computation read backwards, and the identities of the costs are the definition of the pulled-back metric.
 \end{pf}}
-\ona{The control has been eliminated. The problem \eqref{eq:ch10:drift} becomes the problem of a curve $\zeta$ from $x$ to the \emph{rotated target} $\varphi_1^{-1}(y)$, of least energy in the time-dependent metric $\tilde g_t=\varphi_t^*g$, and, in the hard case, tangent to the time-dependent subbundle $\tilde D_t=(\mathrm d\varphi_t)^{-1}D$.}
-\onp{\begin{itemize}
+\ona{The drift has been eliminated. The problem \eqref{eq:ch10:drift} becomes the problem of a curve $\zeta$ from $x$ to the \emph{rotated target} $\varphi_1^{-1}(y)$, of least energy in the time-dependent metric $\tilde g_t=\varphi_t^*g$, and, in the hard case, horizontal for the time-dependent distribution $\tilde D_t=(\mathrm d\varphi_t)^{-1}D$.}
+\ona{\endgraf For the qubit this is the rotating frame \eqref{eq:ch10:rotating}. There $\varphi_t^{-1}(U)=\ee^{-tA_d}U$, so that $\zeta=U_I$ and $\tilde Y=\big(\ee^{-tA_d}A_c\,\ee^{tA_d}\big)\zeta$, which is the control seen in the rotating frame. In the coordinates $w$ of $\liesu[2]$, with $A=-\tfrac\imath2\,w\cdot\vec\sigma$, the conjugation by $\ee^{-tA_d}$ is a rotation of $\R^3$ about the axis of the drift, through the angle $\omega t$ for the drift $\tfrac\omega2\,\vec n\cdot\vec\sigma$. The unit ball of $\tilde g_t$ and the plane $\tilde D_t$ are therefore the unit ball of $g$ and the plane $D$, turned about that axis as time goes on (Figure~\ref{fig:ch10:driftframe}).}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
     \item $\zeta=\varphi_t^{-1}(\gamma)$: $\dot\zeta=\tilde Y$; end points $x\to\varphi_1^{-1}(y)$, the \alert{rotated target}.
-    \item The control is eliminated: a curve problem with the metric $\tilde g_t=\varphi_t^*g$ and the subbundle $\tilde D_t$.
+    \item The drift is eliminated: a curve problem with the metric $\tilde g_t=\varphi_t^*g$ and the distribution $\tilde D_t$.
+    \item Qubit: $\zeta=U_I$; the ball of the metric and the plane $D$ \alert{turn about the drift's axis}.
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{Symmetric drift}
-\ona{The time dependence of $\tilde g_t$ and $\tilde D_t$ disappears when the drift respects the geometry.}
+\begin{frame}\ft{Symmetric drift}\mop{\small}
+\ona{The time dependence of $\tilde g_t$ and $\tilde D_t$ disappears when the drift respects the geometry, in the two senses of Figure~\ref{fig:ch10:flows}.}
 \begin{defn}[Symmetric drift]\label{def:ch10:symmetry}
-For all $t$, with $X_t=X(t,\cdot)$: (i) $[X_t,\Gamma(D)]\subseteq\Gamma(D)$, so that the drift is an infinitesimal symmetry of $D$; and (ii) $\mathcal L_{X_t}g=\mu(t)\,g$ for a continuous function $\mu$ of time alone, so that it is an infinitesimal homothety of $g$.
+For all $t$, with $X_t=X(t,\cdot)$: (i) $[X_t,V]\in\Gamma(D)$ for every $V\in\Gamma(D)$, written $[X_t,\Gamma(D)]\subseteq\Gamma(D)$, so that the flow of the drift carries the available directions to available directions; and (ii) $\mathcal L_{X_t}g=\mu(t)\,g$ for a continuous function $\mu$ of time alone, so that it changes all lengths in the same proportion.
 \end{defn}
 \begin{lem}\label{lem:ch10:conformal}
 Under these assumptions $\tilde g_t=c(t)^2g$ with $c(t)^2=\exp\int_0^t\mu$, $\tilde D_t=D$, and $(\tilde g_t)_q=c(t)^2\gq$.
 \end{lem}
 \ona{\begin{pf}
-$\dd t\varphi_t^*g=\varphi_t^*\mathcal L_{X_t}g=\mu(t)\varphi_t^*g$, whence $\varphi_t^*g=c(t)^2g$. For a local frame $V_i$ of $D$, (i) gives $[X_t,V_i]=\sum_ja_i^jV_j$, and the pulled-back fields solve the linear system $\dd t\varphi_t^*V_i=\sum_j(a_i^j\circ\varphi_t)\varphi_t^*V_j$, so that they stay in $D$; a homothety that preserves $D$ preserves $D^\perp$ too.
-\end{pf}
-Both conditions are infinitesimal and can be checked without integrating the flow. A change of clock, $\tau(t)=\int_0^tc^{-2}$, $T=\tau(1)$ and $\hat u=\tau/T$, then absorbs the conformal factor.}
-\onp{\begin{itemize}\setlength\itemsep{0.4em}
-    \item Symmetric drift: $[X,\Gamma(D)]\subseteq\Gamma(D)$, $\mathcal L_Xg=\mu g$ $\Rightarrow$ $\tilde g_t=c(t)^2g$, $\tilde D_t=D$.
-    \item Checked infinitesimally; a change of clock absorbs $c(t)$.
+$\dd t\varphi_t^*g=\varphi_t^*\mathcal L_{X_t}g=\mu(t)\varphi_t^*g$, a linear differential equation whose solution is $\varphi_t^*g=c(t)^2g$. For a frame $V_i$ of $D$ on a part of $M$, (i) gives $[X_t,V_i]=\sum_ja_i^jV_j$, and the pulled-back fields solve the linear system $\dd t\varphi_t^*V_i=\sum_j(a_i^j\circ\varphi_t)\varphi_t^*V_j$, so that they stay in $D$; a homothety that preserves $D$ preserves $D^\perp$ too.
+\end{pf}}
+\ona{Both conditions are infinitesimal and can be checked without integrating the flow. For the qubit with the penalised metric $\gq=w_x^2+w_y^2+qw_z^2$ and the cheap plane $D$ of the $xy$-directions, the drift $-\tfrac\omega2\sigma_z$ satisfies both, with $\mu\equiv0$: its commutator with $\sigma_x$ and $\sigma_y$ lies in their span, and a rotation about the $z$-axis maps the flattened ball of $\gq$ to itself (Figure~\ref{fig:ch10:driftframe}(b)). A drift along $\sigma_x$ satisfies neither, although it lies in $D$: $[\sigma_x,\sigma_y]=2\imath\sigma_z$ leaves $D$, and the rotation about the $x$-axis tilts the ball and the plane (Figure~\ref{fig:ch10:driftframe}(c)). With the bi-invariant metric, whose ball is round, every drift satisfies (ii) with $\mu\equiv0$ (Figure~\ref{fig:ch10:driftframe}(a)).}
+\ona{\endgraf If $\mu\not\equiv0$, a change of clock removes the factor $c(t)^2$: with the new time $\tau(t)=\int_0^tc^{-2}$, which runs from $0$ to $T=\tau(1)$, and $\hat u=\tau/T$, which runs from $0$ to $1$, the problem becomes a geodesic problem for the fixed metric $g$. On $\SU[N]$ this never arises, as we shall see, and the reader may take $c\equiv1$ and $T=1$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item (i) the flow keeps $D$; (ii) it scales all lengths alike $\Rightarrow$ $\tilde g_t=c(t)^2g$, $\tilde D_t=D$.
+    \item Qubit, $\gq=w_x^2+w_y^2+qw_z^2$: drift $\sigma_z$ symmetric; drift $\sigma_x$ not, though it lies in $D$.
+    \item A change of clock absorbs $c(t)$; on $\SU[N]$, $c\equiv1$.
 \end{itemize}}
 \end{frame}
 
+\begin{frame}\ft{Symmetric and non-symmetric drifts, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch10_driftframe.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch10_driftframe.tex}}
+\caption{The interaction picture of a qubit, drawn in the coordinates $w=(w_x,w_y,w_z)$ of $\liesu[2]$, $A=-\tfrac\imath2\,w\cdot\vec\sigma$. Seen from the frame that moves with the drift $\tfrac\omega2\,\vec n\cdot\vec\sigma$, a control $A$ appears as $\ee^{-tA_d}A\,\ee^{tA_d}$, which is $w$ turned about the axis $\vec n$ (dashed) through the angle $\omega t$; the unit ball of the pulled-back metric $\tilde g_t$ and the plane $\tilde D_t$ are turned in the same way. (a) The bi-invariant metric, whose unit ball is round. Every rotation maps it to itself, so that every drift is a Killing field of this metric. (b) The penalised metric $\gq=w_x^2+w_y^2+qw_z^2$, $q=4$, whose unit ball is flattened along $w_z$, and the plane $D$ of the field in the $xy$-plane (red), with the drift $-\tfrac\omega2\sigma_z$ of the driven qubit. The rotation about $w_z$ maps the ball and the plane to themselves; only a direction within the plane turns (arrows at $\omega t=0$, $\pi/8$ and $\pi/4$). The drift is symmetric, with $\mu\equiv0$. (c) The same metric and plane with a drift along $\sigma_x$, at $\omega t=0$, $\pi/8$ and $\pi/4$, darker for later times. The drift lies in $D$, yet it tilts the ball and the plane, since $[\sigma_x,\sigma_y]=2\imath\sigma_z$ leaves $D$: the metric $\tilde g_t$ and the distribution $\tilde D_t$ depend on time, and the drift is not symmetric. Generated by \texttt{code/ch10\_driftframe.py}.}\label{fig:ch10:driftframe}
+\end{figure}}
+\end{frame}
+
 \begin{frame}\ft{Convergence of optimal controls}\mop{\footnotesize}
+\ona{With a symmetric drift, the problem with a drift is a geodesic problem in disguise, and the main theorem applies to it.}
 \begin{propn}[Geodesic correspondence]\label{prop:ch10:correspondence}
-$\gamma(t)=\varphi_t\big(\xi(\hat u(t))\big)$, $Y=\dot\gamma-X(t,\gamma)$ is a bijection between admissible pairs of the soft problem and curves $\xi\in\mathcal C_{x,y'}\cap H^1$, $y'=\varphi_1^{-1}(y)$, under which $\int_0^1\gq(Y,Y)\,\mathrm{d}t=\tfrac2T\Ener{q}(\xi)$. Moreover $Y\in D$ if and only if $\xi$ is horizontal, and then $\int g(Y,Y)=\tfrac2T\Ener{\infty}(\xi)$.
+$\gamma(t)=\varphi_t\big(\xi(\hat u(t))\big)$, $Y=\dot\gamma-X(t,\gamma)$ is a one-to-one correspondence between the admissible pairs of the soft problem and the curves $\xi\in\mathcal C_{x,y'}$ of finite energy, $y'=\varphi_1^{-1}(y)$, under which $\int_0^1\gq(Y,Y)\,\mathrm{d}t=\tfrac2T\Ener{q}(\xi)$. Moreover $Y\in D$ if and only if $\xi$ is horizontal, and then $\int g(Y,Y)=\tfrac2T\Ener{\infty}(\xi)$.
 \end{propn}
 \begin{thm}[Convergence of optimal controls; \citealp{lawrence2026penalised}]\label{thm:ch10:control}
-Under the assumptions above: (i) each soft problem has a minimiser, corresponding to a minimising $\gq$-geodesic $\xi_q$ from $x$ to $y'$; (ii) along a subsequence $\xi_{q_j}\to\xi$ in $H^1$, where $\xi$ minimises $\Ener{\infty}$, the pair obtained from $\xi$ solves the hard problem, and the trajectories converge in $H^1$; (iii) the optimal values $\tfrac2T\min\Ener{q}$ of the soft problems increase to the optimal value $\tfrac1T\dinf(x,y')^2$ of the hard one; (iv) the controls converge in $L^2$ along a Whitney embedding.
+Under the assumptions above: (i) each soft problem has a minimiser, corresponding to a minimising $\gq$-geodesic $\xi_q$ from $x$ to $y'$; (ii) along a subsequence $\xi_{q_j}\to\xi$ in $H^1$, where $\xi$ minimises $\Ener{\infty}$, the pair obtained from $\xi$ solves the hard problem, and the trajectories converge in $H^1$; (iii) the optimal values $\tfrac2T\min\Ener{q}$ of the soft problems increase to the optimal value $\tfrac1T\dinf(x,y')^2$ of the hard one; (iv) the controls converge in mean square, as velocities in $\R^K$.
 \end{thm}
-\ona{If $\mu\equiv0$, so that the drift is a Killing field preserving $D$, then $c\equiv1$, $T=1$, and the problem with drift is the geodesic problem with the target rotated to $\varphi_1^{-1}(y)$, without any reparametrisation. This is the case that matters. A drift with $\mu\not\equiv0$ generates homotheties that are not isometries, and by a lemma of \citet{IshiharaObata1955} a complete manifold that admits such a homothety is flat; a contracting homothety scales the shortest non-contractible loop, so that the manifold is simply connected and, by the theorem of Killing and Hopf, isometric to Euclidean space \citep{Lee2018}. Away from $\R^n$, therefore, condition (ii) means $\mu\equiv0$. For a qubit the construction is familiar: with the drift $-\tfrac\omega2\sigma_z$ and a field with both quadratures, the interaction picture is the frame that turns with the drift, and the optimal control in it is a sub-Riemannian geodesic of \Chap~\ref{C.GeometryControl} to the rotated target (Figure~\ref{fig:ch10:interaction}).}
-\onp{\begin{itemize}
-    \item Soft problem $=$ $\gq$-geodesic to the \alert{rotated target} $\varphi_1^{-1}(y)$; hard problem $=$ sub-Riemannian geodesic. The theorem transfers.
-    \item Away from $\R^n$ only Killing drifts qualify ($\mu\equiv0$, $T=1$) \citep{IshiharaObata1955}.
-\end{itemize}}
+\ona{In words: the optimal control of the problem with a drift is found by solving the geodesic problem without drift to the rotated target $\varphi_1^{-1}(y)$, and carrying the result back by the flow. If $\mu\equiv0$, so that the drift is a Killing field preserving $D$, then $c\equiv1$, $T=1$, and no change of clock is needed. This is the case that matters. On a compact manifold such as $\SU[N]$ it is the only case: $\varphi_t$ maps $M$ onto itself and so preserves its total volume, whereas a homothety with the factor $c$ multiplies the volume of a manifold of dimension $m$ by $c^m$; hence $c(t)=1$ and $\mu\equiv0$. On manifolds that are complete but not compact, a lemma of \citet{IshiharaObata1955} shows similarly that a homothety that is not an isometry exists only on a flat space, isometric to $\R^m$ \citep{Lee2018}, as in Figure~\ref{fig:ch10:flows}(b). For the driven qubit, with the drift $-\tfrac\omega2\sigma_z$ and a field with both quadratures, the optimal control in the rotating frame is a sub-Riemannian geodesic of \Chap~\ref{C.GeometryControl} to the rotated target (Figure~\ref{fig:ch10:interaction}).}
+\onp{Geodesics to the \alert{rotated target}; on compact $M$, such as $\SU[N]$, only Killing drifts qualify, since volume is preserved \citep{IshiharaObata1955}.}
 \end{frame}
 
 \begin{frame}\ft{The interaction picture, pictured}
@@ -345,12 +555,12 @@ Under the assumptions above: (i) each soft problem has a minimiser, correspondin
 \section{Gate synthesis with two-local controls}\label{sec:ch10:quantum}
 
 \begin{frame}\ft{The quantum example}\mop{\small}
-\ona{Let $M=\SU[2^n]$ with the bi-invariant metric induced by $\inner AB=-\Tr(AB)$, and let $\mathfrak d$ be the real span of the $-\imath P$ for the Pauli strings $P$ with $\abs{\operatorname{supp}P}\le2$, the two-local directions. $D_U=\mathfrak d\cdot U$ is right-invariant and bracket-generating, since two-qubit interactions are universal \citep{d2021introduction}. The control system}
+\ona{Let $M=\SU[2^n]$ with the bi-invariant metric given by $\inner AB=-\Tr(AB)$, which is $\Tr(A^\dagger B)$ for $A$ and $B$ in $\liesu[2^n]$, and let $\mathfrak d$ be the real span of the $-\imath P$ for the Pauli strings $P$ with $\abs{\operatorname{supp}P}\le2$, the two-local directions. The distribution $D_U=\mathfrak d\cdot U=\{AU:A\in\mathfrak d\}$, which offers the same directions $\mathfrak d$ at every point, is bracket-generating, since two-qubit interactions are universal \citep{d2021introduction}. The control system}
 \begin{equation}\label{eq:ch10:qsystem}
     \dot U=\big(A_d+A_c(t)\big)U,\qquad A_d=-\imath H_d,\quad A_c(t)=-\imath H_c(t)\in\mathfrak d,
 \end{equation}
-\ona{has $X(U)=A_dU$, $Y=A_cU$, and the cost $\int_0^1\inner{A_c}{A_c}\,\mathrm{d}t$, the energy of the control of the complexity-geometry programme \citep{nielsen2006geometric,dowling2006}. The assumptions hold exactly. The flow is $\varphi_t=L_{\ee^{tA_d}}$, a left translation, and hence an isometry of the bi-invariant metric, so that $\mu\equiv0$ and $T=1$. Since $(\mathrm d\varphi_t)^{-1}D=(\Ad_{\ee^{-tA_d}}\mathfrak d)\cdot\zeta$, condition (i) reads $[A_d,\mathfrak d]\subseteq\mathfrak d$, which holds whenever $H_d$ is \emph{one-local}: the commutator of a string supported on one qubit with a two-local string vanishes or is supported within the latter's support. It requires the drift to normalise $\mathfrak d$, which is more than lying in it, and a two-local drift generally fails: $[-\imath Z\!\otimes\!Z\!\otimes\!I,\,-\imath I\!\otimes\!X\!\otimes\!X]=Z\otimes[Z,X]\otimes X$ is a multiple of $Z\otimes Y\otimes X$, which is three-local (Figure~\ref{fig:ch10:supports}). This failure is not incidental: it is the very mechanism that makes $\mathfrak d$ bracket-generating.}
-\ona{\endgraf The soft problem charges the part of the control outside $\mathfrak d$ at the rate $q$, which under right invariance is Nielsen's metric \eqref{eq:ch10:nielsen}. It is solved by a $\gq$-geodesic $\xi_q$ from $\Id$ to the rotated target $\ee^{\imath H_d}V$, with the physical trajectory $\gamma_q(t)=\ee^{-\imath H_dt}\xi_q(t)$. As $q\to\infty$ the $\xi_q$ subconverge in $H^1$ to a sub-Riemannian minimiser, the controls converge in $L^2$, the energies increase to $\dinf(\Id,\ee^{\imath H_d}V)^2$, and the part of the control that is not two-local vanishes at the rate $\bigO{q^{-1/2}}$, whether or not a subsequence has been chosen. Figure~\ref{fig:ch10:interaction} shows the interaction picture for the driven qubit, and Figure~\ref{fig:ch10:threequbit} the penalised synthesis of a three-body gate.}
+\ona{has $X(U)=A_dU$, $Y=A_cU$, and the cost $\int_0^1\inner{A_c}{A_c}\,\mathrm{d}t$, the energy of the control of the complexity-geometry programme \citep{nielsen2006geometric,dowling2006}. The assumptions hold exactly. The flow is $\varphi_t=L_{\ee^{tA_d}}$, a left translation, and hence an isometry of the bi-invariant metric, so that $\mu\equiv0$ and $T=1$. Since $(\mathrm d\varphi_t)^{-1}D_\zeta=\big(\ee^{-tA_d}\,\mathfrak d\,\ee^{tA_d}\big)\cdot\zeta$, condition (i) reads $[A_d,\mathfrak d]\subseteq\mathfrak d$: the commutator of the drift with every two-local direction must again be two-local, which is to say that the drift \emph{normalises} $\mathfrak d$. This holds whenever $H_d$ is \emph{one-local}: the commutator of a string supported on one qubit with a two-local string vanishes or is supported within the latter's support, just as the drift $\sigma_z$ of the single qubit keeps the plane of $\sigma_x$ and $\sigma_y$ in Figure~\ref{fig:ch10:driftframe}(b). It requires more than that the drift lie in $\mathfrak d$, as the drift $\sigma_x$ of Figure~\ref{fig:ch10:driftframe}(c) did, and a two-local drift generally fails: $[-\imath Z\!\otimes\!Z\!\otimes\!I,\,-\imath I\!\otimes\!X\!\otimes\!X]=-Z\otimes[Z,X]\otimes X$ is a multiple of $Z\otimes Y\otimes X$, which is three-local (Figure~\ref{fig:ch10:supports}). This failure is not incidental: it is the very mechanism that makes $\mathfrak d$ bracket-generating.}
+\ona{\endgraf The soft problem charges the part of the control outside $\mathfrak d$ at the rate $q$, which under right invariance is Nielsen's metric \eqref{eq:ch10:nielsen}. It is solved by a $\gq$-geodesic $\xi_q$ from $\Id$ to the rotated target $\ee^{\imath H_d}V$, with the physical trajectory $\gamma_q(t)=\ee^{-\imath H_dt}\xi_q(t)$. As $q\to\infty$ a subsequence of the $\xi_q$ converges in $H^1$ to a sub-Riemannian minimiser, the controls converge in mean square, the energies increase to $\dinf(\Id,\ee^{\imath H_d}V)^2$, and the part of the control that is not two-local vanishes at the rate $\bigO{q^{-1/2}}$, whether or not a subsequence has been chosen. Figure~\ref{fig:ch10:interaction} shows the interaction picture for the driven qubit, and Figure~\ref{fig:ch10:threequbit} the penalised synthesis of a three-body gate.}
 \onp{\begin{itemize}\setlength\itemsep{0.3em}
     \item $\SU[2^n]$, $\mathfrak d=$ two-local Pauli directions (bracket-generating); $\dot U=(A_d+A_c)U$, cost $\int\inner{A_c}{A_c}$.
     \item The drift is a left translation, an isometry; $[A_d,\mathfrak d]\subseteq\mathfrak d$ if $H_d$ is \alert{one-local}. A two-local drift fails: $[ZZI,IXX]\propto ZYX$.
@@ -384,7 +594,7 @@ Under the assumptions above: (i) each soft problem has a minimiser, correspondin
 \end{frame}
 
 \begin{frame}\ft{A drift that is not symmetric}
-\ona{When the drift is not symmetric, for instance two-local, the interaction picture still removes it, but the metric $\tilde g_t$ and the subbundle $\tilde D_t$ then depend on time. The natural remedy is to promote time to a coordinate, on $M\times\R$ with the metric $\tilde g_s\oplus\mathrm ds^2$ and the subbundle $\tilde D_s\oplus\R\,\partial_s$, and to consider curves of the form $\eta(t)=(\zeta(t),t)$, whose energy is that of the original problem up to an additive constant. These problems, however, are \emph{not} the geodesic problems of the augmented manifold. An unconstrained geodesic is free to traverse the new coordinate unevenly: it may rest at $x$ while $s$ runs to a value where $\tilde g_s$ is small, cross to the target in the slice of that $s$, and then wait there while $s$ runs on to $1$. Its projection to $M$ is then meaningless as a trajectory, since $s$ is time, and even a dilation of $\R$ shows a strict gap between the two minima. The constraint $s(t)=t$ cannot be dropped. The convergence theory nevertheless carries over, with two changes: the existence of penalised minimisers must be proved by the direct method rather than by the theorem of Hopf and Rinow, and the statements about constant speed and distances are lost with the invariance under reparametrisation \citep{lawrence2026penalised}.}
+\ona{When the drift is not symmetric, for instance two-local, the interaction picture still removes it, but the metric $\tilde g_t$ and the distribution $\tilde D_t$ then depend on time, as in Figure~\ref{fig:ch10:driftframe}(c). The natural remedy is to promote time to a coordinate, on $M\times\R$ with the metric $\tilde g_s\oplus\mathrm ds^2$ and the distribution $\tilde D_s\oplus\R\,\partial_s$, and to consider curves of the form $\eta(t)=(\zeta(t),t)$, whose energy is that of the original problem up to an additive constant. These problems, however, are \emph{not} the geodesic problems of the augmented manifold. An unconstrained geodesic is free to traverse the new coordinate unevenly: it may rest at $x$ while $s$ runs to a value where $\tilde g_s$ is small, cross to the target in the slice of that $s$, and then wait there while $s$ runs on to $1$. Its projection to $M$ is then meaningless as a trajectory, since $s$ is time, and even a dilation of $\R$ shows a strict gap between the two minima. The constraint $s(t)=t$ cannot be dropped. The convergence theory nevertheless carries over, with two changes. The existence of penalised minimisers must be proved by the direct method of Proposition~\ref{prop:ch10:direct}, with compactness from the energy bound and lower semicontinuity from Lemma~\ref{lem:ch10:lsc}, rather than by the theorem of Hopf and Rinow; and the statements about constant speed and distances are lost, since the length of a curve no longer stays the same when the curve is traversed at a different speed \citep{lawrence2026penalised}.}
 \onp{\begin{itemize}\setlength\itemsep{0.4em}
     \item Two-local drift: $\tilde g_t$, $\tilde D_t$ depend on time; lift to $M\times\R$ with $s(t)=t$.
     \item Not the geodesic problem of $M\times\R$: a geodesic could wait in $s$ where the metric is cheap. The constraint $s(t)=t$ stays.
@@ -395,7 +605,7 @@ Under the assumptions above: (i) each soft problem has a minimiser, correspondin
 \section{Trajectory length and complexity}\label{sec:ch10:punchline}
 
 \begin{frame}\ft{Length and complexity}
-\ona{The pieces can now be put together. \Chap~\ref{C.GeometryControl} showed that the least time in which controls of bounded strength confined to the directions $\mathfrak d$ make the gate $V$ is the Carnot--Carath\'eodory distance $\dinf(\Id,V)$, the length of a sub-Riemannian geodesic, a correspondence made explicit for two coupled spins by \citet{PhysRevA.63.032308}. Nielsen's complexity $d_q(\Id,V)$ is the length of a penalised Riemannian geodesic, and Theorem~\ref{thm:ch10:penalised} shows that $d_q\nearrow\dinf$ and, more, that the geodesics themselves converge, with the forbidden part of the control vanishing at an explicit rate. Hence}
+\ona{The pieces can now be put together. \Chap~\ref{C.GeometryControl} showed that the least time in which controls of bounded strength confined to the directions $\mathfrak d$ make the gate $V$ is the Carnot--Carath\'eodory distance $\dinf(\Id,V)$, the length of a sub-Riemannian geodesic, a correspondence made explicit for two coupled spins by \citet{PhysRevA.63.032308}. Nielsen's complexity $d_q(\Id,V)$ is the length of a penalised Riemannian geodesic, and Theorem~\ref{thm:ch10:penalised} shows that $d_q$ increases to $\dinf$ and, more, that the geodesics themselves converge, with the forbidden part of the control vanishing at an explicit rate. Hence}
 \begin{quote}
 \emph{the length of the time-optimal trajectory with local controls is the limit of Nielsen's complexity distance as the penalty grows, and every penalised geodesic is a nearly local protocol of nearly optimal duration.}
 \end{quote}
@@ -408,12 +618,13 @@ Under the assumptions above: (i) each soft problem has a minimiser, correspondin
 \end{frame}
 
 \begin{frame}\ft{Summary}\mop{\small}
-\begin{itemize}\setlength\itemsep{0.4em}
-    \item Circuit complexity counts gates; most unitaries need exponentially many, and the gate set matters little. Nielsen bounds the count by the length of geodesics of a penalty metric.
-    \item Soft constraints $\gq$ against the hard constraint $D$: the distances converge, $d_q\to\dinf$; the question is whether the curves do. Vakonomic, not nonholonomic, constraints are those of control.
-    \item $\Gamma$-convergence carries minimisers to minimisers, which pointwise convergence does not.
-    \item Penalised geodesics subconverge in $H^1$ to sub-Riemannian minimisers; the whole family approaches the minimisers; the forbidden part is $\bigO{q^{-1/2}}$, with an explicit constant.
-    \item A geometric interaction picture removes a symmetric drift, leaving a geodesic problem with a rotated target; one-local drifts qualify, two-local ones do not.
+\begin{itemize}\setlength\itemsep{0.2em}
+    \item Circuit complexity counts gates; most unitaries need exponentially many. Nielsen bounds the count by lengths in a penalty metric.
+    \item A Riemannian metric gives lengths, energies, distances and geodesics; least energy means shortest at constant speed.
+    \item Soft constraints $\gq$ against the hard constraint $D$: $d_q\to\dinf$; do the curves converge? Control is vakonomic, not nonholonomic.
+    \item Compactness and lower semicontinuity give minimisers; $\Gamma$-convergence carries minimisers to minimisers; uniform convergence of curves does not carry their velocities with it.
+    \item Penalised geodesics subconverge in $H^1$ to sub-Riemannian minimisers; the forbidden part is $\bigO{q^{-1/2}}$, with an explicit constant.
+    \item The interaction picture removes a drift that keeps $D$ and, on $\SU[N]$, is a Killing field; one-local drifts qualify, two-local ones do not.
     \item The length of the time-optimal trajectory with local controls is the limit of Nielsen's complexity.
 \end{itemize}
 \end{frame}

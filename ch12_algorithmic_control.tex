@@ -7,242 +7,477 @@
 \lecture{Algorithmic Quantum Optimal Control}{Lect12}
 \chapter{Algorithmic Quantum Optimal Control}\label{C.AlgControl}
 
-\begin{frame}\ft{Outline}
-\ona{\Chap~\ref{C.GeometryControl} characterised optimal controls through the Pontryagin maximum principle and through geodesics. Apart from a handful of low-dimensional problems, neither characterisation can be worked out by hand, and this \chap{} is about computing controls numerically. We proceed from the general to the specific: black-box optimisers on a finite parametrisation of the control; shooting methods, which solve the two-point boundary value problem of the \PMP; gradient methods tailored to quantum dynamics (GRAPE and its relatives, Krotov), whose gradient turns out to be the \PMP\ costate in disguise; and finally global methods, which cast the control problem as a polynomial optimisation problem (QCPOP) and thereby connect back to the conic optimisation of Lecture~\ref{C.Motivation}. We close with a robust variant, noise-informed control, which turns the geodesic problem of \Chap~\ref{C.GeometryControl} into a standard optimal control problem with an extra penalty, and with the certified worst case of robust pulses over the set of models that an identification leaves.}
+\begin{frame}\ft{Outline}\mop{\small}
+\ona{\Chap~\ref{C.GeometryControl} characterised optimal controls by the maximum principle of Pontryagin and by geodesics, and \Chap~\ref{C.Complexity} by penalised geodesics. Except in a handful of problems of low dimension, neither characterisation can be worked out by hand, and the present \chap{} is concerned with computing controls. We begin with what has to be computed: a finite parametrisation of the control and a figure of merit, which together turn the problem into the minimisation of an ordinary function of finitely many variables. We then take the methods in order of increasing specialisation. General optimisers may be used as black boxes, with or without gradients. Shooting solves the boundary-value problem of the maximum principle. GRAPE and Krotov's method compute the gradient by one integration forwards and one backwards, and are the maximum principle discretised. Global methods approximate the control problem by a polynomial optimisation problem (QCPOP) and solve it by the moment and sum-of-squares hierarchy of \Chap~\ref{C.Motivation}, with a certificate that the optimum found is the global one. We then return to GRAPE for open systems, in which speed must be traded against decoherence, and close with robust control, against noise and against the uncertainty that an identification leaves behind.}
 \onp{Outline of today's lecture:
-\begin{itemize}\setlength\itemsep{0.8em}
-    \item from the \PMP\ and geodesics to \alert{algorithms}: what has to be discretised;
-    \item black-box optimisers, gradient-free vs.\ gradient-based; software;
-    \item shooting methods: solving the \PMP\ boundary value problem;
-    \item GRAPE: the gradient from one forward and one backward propagation; GRAPE $=$ discretised \PMP; Krotov; exact gradients;
-    \item global optimisation: quantum control via polynomial optimisation (QCPOP), traps, computability;
-    \item noise-informed (robust) control without computing geodesics;
-    \item robust pulses, certified over the models an identification leaves.
+\begin{itemize}\setlength\itemsep{0.25em}
+    \item what has to be computed: parametrisations and figures of merit;
+    \item optimisers as black boxes, with and without gradients;
+    \item shooting: the boundary-value problem of the \PMP;
+    \item GRAPE and Krotov: the gradient from two sweeps; the \PMP\ discretised;
+    \item global optimisation: traps, QCPOP, certified optima, segmented controls, many bodies;
+    \item open systems: speed against decoherence;
+    \item robust control: noise metrics and the models an identification leaves.
 \end{itemize}}
-\ona{\medskip\noindent\textit{Sources.} This \chap{} draws on \citep{ansel2024introduction,bondar2025globally,lawrence2026geometric}; passages from these papers are reproduced with light editing, whereas material from the tutorial of \citet{ansel2024introduction} is paraphrased.}
-\onp{\vfill{\scriptsize Sources: \citep{ansel2024introduction,bondar2025globally,lawrence2026geometric}.}}
+\ona{\medskip\noindent\textit{Sources.} This \chap{} draws on \citep{ansel2024introduction,bondar2025globally,baladagaggioli2025time,lawrence2026geometric}; passages from the last three are reproduced with light editing, whereas material from the tutorial of \citet{ansel2024introduction} is paraphrased.}
+\onp{\vfill{\scriptsize Sources: \citep{ansel2024introduction,bondar2025globally,baladagaggioli2025time,lawrence2026geometric}.}}
 \end{frame}
 
-\section{What has to be computed}
+\section{What has to be computed}\label{sec:ch12:computed}
 
 \begin{frame}\ft{The finite-dimensional problem}
-\ona{Every numerical method starts by replacing the control $u:[0,T]\to\R^m$ by finitely many numbers. Two parametrisations dominate. Piecewise-constant controls on $N$ slices of length $\Delta t=T/N$ give $u=(u_1,\dots,u_N)$ and a propagator that is a product of $N$ matrix exponentials, cf.\ \eqref{eq:pwc} of \Chap~\ref{C.Closed}. Alternatively, one expands $u$ in a fixed basis $\{f_k\}$, $u(t)=\sum_{k=0}^{m-1}x_kf_k(t)$ (Fourier modes, polynomials, splines), and optimises the coefficients $x$. In both cases the cost becomes an ordinary function $\costC(u)$ or $\costC(x)$ on $\R^N$ or $\R^m$, and the problem reads}
+\ona{Every numerical method begins by replacing the control $u:[0,T]\to\R^m$ by finitely many numbers. Two parametrisations are in common use. The first divides $[0,T]$ into $N$ slices of length $\Delta t=T/N$ and holds the control constant on each, so that $u=(u_1,\dots,u_N)$ and the propagator is a product of $N$ matrix exponentials, as in \eqref{eq:pwc} of \Chap~\ref{C.Closed}. This is how an arbitrary waveform generator works, and it is the setting of GRAPE. The second expands the control in a fixed basis, $u(t)=\sum_{k=0}^{M-1}x_kf_k(t)$, with Fourier modes, polynomials or splines for the $f_k$, and optimises the coefficients $x$. This gives smooth pulses of a prescribed bandwidth, and it is the setting of CRAB and of QCPOP. Either way the cost becomes an ordinary function of finitely many real variables, and the problem reads}
 \begin{equation}\label{eq:ch12:finite}
-    \min_{u\in\Omega\subseteq\R^N}\ \costC(u),\qquad \costC(u)=G\big(\psi(T;u)\big)+\int_0^T F_0(u(t))\,\mathrm{d}t ,
+    \min_{u\in\Omega}\ \costC(u),\qquad \costC(u)=G\big(\psi(T;u)\big)+\int_0^T F_0\big(u(t)\big)\,\mathrm{d}t ,
 \end{equation}
-\ona{with a terminal cost $G$ (typically an infidelity) and a running cost $F_0$ (typically a penalty on the pulse energy). What distinguishes the methods below is (i) whether they use gradients of $\costC$, (ii) how they compute them, and (iii) whether they look for a local or the global optimum.}
-\onp{\begin{itemize}
-    \item Piecewise constant: $u=(u_1,\dots,u_N)$, $U(T)=U_N\cdots U_1$, $U_n=\ee^{-\imath\Delta t\,H(u_n)}$.
-    \item Basis expansion: $u(t)=\sum_k x_k f_k(t)$ (Fourier/CRAB, polynomials/QCPOP).
-    \item Either way: a finite-dimensional problem $\min_{u\in\Omega}\costC(u)$.
-    \item Methods differ by: gradient or not; how the gradient is obtained; local vs.\ \alert{global}.
+\ona{with a terminal cost $G$, usually an infidelity, a running cost $F_0$, usually the energy of the pulse, and a set $\Omega$ of admissible controls, usually a box $\abs{u_n}\le u_0$. The methods of this \chap{} differ in three respects: whether they use the gradient of $\costC$, how they compute it, and whether they seek a local or the global minimum.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Piecewise constant: $u=(u_1,\dots,u_N)$, $U(T)=U_N\cdots U_1$, $U_n=\ee^{-\imath\Delta t\,H(u_n)}$ (GRAPE).
+    \item Basis: $u(t)=\sum_kx_kf_k(t)$, Fourier (CRAB) or polynomials (QCPOP).
+    \item Either way: $\min_{u\in\Omega}\costC(u)$ on $\R^N$, with $\Omega$ usually a box.
+    \item Methods differ: gradient or not; how it is computed; local or \alert{global}.
 \end{itemize}}
 \end{frame}
 
-\section{Black-box optimisation}
-
-\begin{frame}\ft{Gradient-free and gradient-based optimisers}
-\ona{Scientific computing environments (SciPy, MATLAB, Mathematica, Julia's Optim) provide optimisers that can be called as black boxes on \eqref{eq:ch12:finite}: one supplies the cost, the constraint set, an initial guess, and options. They fall into two families. Gradient-free methods explore the parameter space without derivatives; the Nelder--Mead simplex underlies CRAB \cite{calarco2011,doria_optimal_2011,caneva_chopped_2011}, where the control is expanded in a few randomised Fourier modes, and population methods (differential evolution, genetic algorithms, simulated annealing) move a swarm of candidate controls, which makes them natural for model-free closed-loop optimisation on an experiment \cite{rabitz1992}. Gradient-based methods move against the gradient of $\costC$; when the gradient is available analytically they scale to thousands of parameters, and they can be accelerated with quasi-Newton (BFGS) updates \cite{gill1972quasi}.}
-\ona{Practical experience \cite{kochroadmap}: gradient-free methods are the tool for few parameters ($\lesssim 20$), non-differentiable costs, or experiments in the loop; gradient methods for many parameters ($\gtrsim 100$) with a simulator; it pays to try several methods, since different methods land in different local optima. Reinforcement learning can be seen as a sample-based dynamic programming approach and fits into the same picture \cite{giannelli2022}.}
-\onp{\begin{itemize}
-    \item \textbf{Gradient-free}: Nelder--Mead simplex (CRAB, \cite{calarco2011}), evolutionary / swarm methods, simulated annealing; few parameters, non-smooth costs, experiment in the loop.
-    \item \textbf{Gradient-based}: steepest descent, conjugate gradients, quasi-Newton (BFGS); many parameters, analytic gradients (GRAPE, Krotov).
-    \item Rule of thumb: $\lesssim 20$ parameters $\to$ gradient-free; $\gtrsim 100$ $\to$ gradient-based; \alert{try several}.
-    \item Reinforcement learning $\approx$ sampled dynamic programming (Hamilton--Jacobi--Bellman).
+\begin{frame}\ft{Figures of merit}
+\ona{For the transfer of a pure state $\ket{\psi_0}$ to $\ket{\psi_f}$ we met in \Chap~\ref{C.GeometryControl} the two terminal costs $G_1=1-\abs{\braket{\psi_f|\psi(T)}}^2$, which is indifferent to the global phase, and $G_2=1-\operatorname{Re}\braket{\psi_f|\psi(T)}$, which is not. For a gate $U^\star$ on a space of dimension $N$ the analogous pair is}
+\begin{equation}\label{eq:ch12:gatecosts}
+\begin{aligned}
+  F_{\mathrm{HS}}&=\norm{U(T)-U^\star}_F^2=2N-2\operatorname{Re}\Tr\big(U^{\star\dagger}U(T)\big),\\
+  F_{\mathrm{PSU}}&=1-\frac{1}{N}\abs{\Tr\big(U^{\star\dagger}U(T)\big)},
+\end{aligned}
+\end{equation}
+\ona{the squared Hilbert--Schmidt distance and the infidelity on the projective unitary group. The first fixes the global phase, which has no physical meaning, so that a target may be missed by a phase alone; the second is free of the phase, but it is not differentiable where the trace vanishes. Its square determines the average fidelity of \Chap~\ref{C.GeometryChannels}, $\bar\Fid=\big(\abs{\Tr U^{\star\dagger}U}^2+N\big)/\big(N(N+1)\big)$, and for an open system the same formula holds with $\abs{\Tr U^{\star\dagger}U}^2$ replaced by the trace of the product of the superoperators. To a local method the choice matters little. To a global method it matters a good deal, since $F_{\mathrm{HS}}$ is a polynomial of degree two in the entries of $U(T)$, and this keeps the polynomial problems of Section~\ref{sec:ch12:global} small.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item States: $G_1=1-\abs{\braket{\psi_f|\psi(T)}}^2$ (phase free), $G_2=1-\operatorname{Re}\braket{\psi_f|\psi(T)}$.
+    \item Gates: $F_{\mathrm{HS}}$ and $F_{\mathrm{PSU}}$ \eqref{eq:ch12:gatecosts}; $\bar\Fid=\big(\abs{\Tr U^{\star\dagger}U}^2+N\big)/\big(N(N+1)\big)$.
+    \item $F_{\mathrm{HS}}$ is quadratic in $U(T)$: the natural choice for global methods.
 \end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{How the control is parametrised}
+\ona{The parametrisation decides the shape and the bandwidth of the pulse, and the number of parameters needed; given enough of them, it does not decide what can be reached. Figure~\ref{fig:ch12:parametrise} takes the driven qubit of \Chap~\ref{C.StateSpace}, $H=-\tfrac\omega2\sigma_z+\tfrac u2\sigma_x$ with $\omega=1$, and asks for the Hadamard gate in the time $T$, with the control piecewise constant on $k$ slices, a sum of $k$ Fourier terms, or a polynomial of degree $k-1$, and no bound on its amplitude. Among the controls of each family that perform the gate there is one of least energy $\int_0^Tu^2\,\mathrm dt$, and as $k$ grows the three approach the same smooth pulse, the control of least energy without restriction: the slices with an excess of energy that falls like $1/k^2$, the Fourier series somewhat faster, and the polynomials faster than any power. Their spectra agree at low frequencies, but the staircase of the slices carries side lobes about the multiples of its rate $k/T$, which a real amplifier would smooth or distort. At $T=2.5$ each family reaches the gate with three parameters, the dimension of $\SU[2]$, and the Fourier family with two, its second function sharing the symmetry of the pulse of least energy. Below $T_{\min}=\pi/(2\omega)$ no family reaches the gate, however many parameters it is given, for the gate needs a turn about $z$ through $\pi/2$, which only the drift can supply.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Driven qubit, Hadamard gate in the time $T$; slices, Fourier terms, polynomials; $k$ parameters.
+    \item Least-energy pulses tend to one smooth pulse: excess $\approx1.6/k^2$ (slices), faster (Fourier), faster than any power (polynomials).
+    \item Slices: side lobes about multiples of $k/T$.
+    \item $T=2.5$: three parameters suffice ($\dim\SU[2]$). $T<\pi/(2\omega)$: nothing does.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{How the control is parametrised, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_parametrise.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_parametrise.tex}}
+\caption{How the control is parametrised. The driven qubit of \Chap~\ref{C.StateSpace}, $H=-\tfrac\omega2\sigma_z+\tfrac u2\sigma_x$ with $\omega=1$, is to perform the Hadamard gate, up to a global phase, in the time $T$, with $u$ piecewise constant on $k$ slices (blue), a sum of $k$ Fourier terms (red), or a polynomial of degree $k-1$ (gold). (a) The pulses of least energy $\int_0^Tu^2\,\mathrm dt$ that perform the gate exactly at $T=2.5$ with $k=5$, and the pulse of least energy over all controls (dashed): the slices make a staircase, and the smooth families all but coincide with the limit. (b) Their power spectra, drawn as upper envelopes. Below $\nu T/2\pi=2$ the three agree; the staircase has side lobes about the multiples of its rate $k/T$, with tens to hundreds of times the power of the smooth pulses there. (c) The least infidelity in each family against $k$. At $T=2.5$ the Fourier family reaches the gate with $k=2$, its second function being even in time like the pulse of least energy; the slices and the polynomials need $k=3$, the dimension of $\SU[2]$. The gate needs a turn about $z$ through $\pi/2$, which only the drift can give, so that no control, however strong, performs it before $T_{\min}=\pi/(2\omega)$. At $T=1.5$ (dashed) no family reaches it, and the infidelity creeps down towards the bound $\sin^2\frac{\pi/2-\omega T}{2}=1.25\cdot10^{-3}$ (dotted) only as the amplitudes grow without limit. (d) The excess energy of the least-energy pulse in each family over that of the limit: about $1.6/k^2$ for the slices, roughly $k^{-2.5}$ for the Fourier series, and faster than any power for the polynomials. Generated by \texttt{code/ch12\_parametrise.py}.}\label{fig:ch12:parametrise}
+\end{figure}}
+\end{frame}
+
+\section{Optimisers as black boxes}\label{sec:ch12:blackbox}
+
+\begin{frame}\ft{Methods without gradients}
+\ona{A general optimiser asks for four things: the cost, the admissible set, an initial guess and a few options. Every environment for scientific computing supplies several, in \texttt{scipy.optimize}, in MATLAB's \texttt{fmincon}, in Mathematica's \texttt{NMinimize} and in Julia's \texttt{Optim}. Those that do without derivatives explore the space of parameters by sampling the cost. The better of them, due largely to Powell, build a linear or quadratic model of the cost from its values and trust it within a region that grows or shrinks with its success; COBYLA \citep{powell1994direct}, for instance, interpolates the cost linearly at $N+1$ points. Any of them may serve as the engine of CRAB \citep{doria_optimal_2011,caneva_chopped_2011}, in which a reference pulse is dressed by a few Fourier modes of randomly chosen frequencies,}
+\begin{equation}\label{eq:ch12:crab}
+\begin{gathered}
+    u(t)=u_{\mathrm{ref}}(t)\Big(1+\sum_{k=1}^{K}\big(a_k\cos\nu_kt+b_k\sin\nu_kt\big)\Big),\\
+    \nu_k=\frac{2\pi k}{T}(1+r_k),\quad r_k\in[-\tfrac12,\tfrac12].
+\end{gathered}
+\end{equation}
+\ona{Confining the search to so few directions can create false traps, minima of the truncated problem that are not minima of the whole; the dressed version, dCRAB \citep{rach_dressing_2015}, escapes them by drawing fresh frequencies whenever progress stalls. Evolutionary methods and simulated annealing move a population of candidate controls, and since they need nothing but values of the cost, they can be run with the experiment itself in the loop, as was first proposed for lasers and molecules \citep{rabitz1992}. Reinforcement learning, finally, may be regarded as dynamic programming with sampled transitions, and it fits into the same picture \citep{giannelli2022}.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Model-based methods without derivatives (Powell); CRAB \eqref{eq:ch12:crab}: a few random Fourier modes \citep{caneva_chopped_2011}.
+    \item False traps of the truncated basis; dCRAB draws fresh frequencies \citep{rach_dressing_2015}.
+    \item Evolutionary methods, annealing: only values of the cost, hence the experiment in the loop \citep{rabitz1992}.
+    \item Reinforcement learning $\approx$ sampled dynamic programming.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Methods with gradients}
+\ona{Methods that use the gradient move against it: steepest descent with a step chosen by a line search, conjugate gradients, and above all the quasi-Newton method of Broyden, Fletcher, Goldfarb and Shanno (BFGS), which builds an approximation to the inverse of the Hessian from successive gradients and converges superlinearly near a nondegenerate minimum \citep{Nocedal06}; its limited-memory form L-BFGS-B respects bounds $\abs{u_n}\le u_0$ as well. Newton's method with the exact Hessian converges quadratically, at the price of second derivatives \citep{de2011second}. A gradient estimated by finite differences costs $N+1$ evaluations of the cost. A gradient computed analytically, as it is for quantum control in Section~\ref{sec:ch12:grape}, costs about as much as two. That is the whole difference between the two families as the number of parameters grows, and the advice of the practitioners follows from it \citep{kochroadmap,ansel2024introduction}: methods without gradients for a handful of parameters, for costs that cannot be differentiated and for experiments in the loop; gradients for many parameters and a simulator; and in every case more than one method and more than one initial guess, since different runs end in different local minima.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Steepest descent, conjugate gradients, \alert{BFGS} (superlinear), L-BFGS-B (bounds), Newton \citep{de2011second}.
+    \item Finite differences: $N+1$ evaluations per gradient; analytic (GRAPE): about two.
+    \item Advice \citep{kochroadmap}: few parameters or experiment in the loop $\to$ no gradients; many parameters and a simulator $\to$ gradients; always several runs.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Without gradients and with them}
+\ona{Figure~\ref{fig:ch12:blackbox} puts the advice to the test on the Hadamard gate of Figure~\ref{fig:ch12:parametrise}, with $N$ slices, counting the propagations through all the slices that each method needs to bring the infidelity below $10^{-6}$. COBYLA must spend $N+1$ values of the cost on its first model, yet thereafter it needs only about $N^{0.6}$ propagations in all, since the gate has only three effective directions, which its models soon find; BFGS with gradients by finite differences needs about $N^{1.1}$, and BFGS with the GRAPE gradient about $N^{0.2}$. With a handful of parameters the method without gradients is within a factor of three to five of the adjoint gradient, and a perfectly reasonable choice, the more so where no gradient can be had, as with an experiment in the loop. With many it falls behind, by a factor of ten at $N=128$ on this easy problem, and further on harder ones; finite differences are worse than either from $N=8$ on. The same method may also serve as the engine of CRAB, and the third panel shows the trouble with a basis of few random frequencies: with two, three of four random draws stall in a local optimum of the truncated problem, whereas adding a fresh random frequency whenever progress stops, as dCRAB does, reaches $10^{-6}$ in every case.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Propagations to $10^{-6}$: COBYLA $\propto N^{0.6}$ (after $N+1$ to start), finite differences $\propto N^{1.1}$, GRAPE gradient $\propto N^{0.2}$.
+    \item Few parameters: without gradients within $3$--$5\times$; many: $10\times$ behind at $N=128$.
+    \item CRAB with two random frequencies stalls; dCRAB, adding frequencies, does not.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Without gradients and with them, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_blackbox.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_blackbox.tex}}
+\caption{Optimisation without and with derivatives, on the Hadamard gate of Figure~\ref{fig:ch12:parametrise} with $N$ slices. (a) The propagations needed to bring the infidelity below $10^{-6}$ for the derivative-free method COBYLA of \citet{powell1994direct}, which fits a linear model to $N+1$ values of the cost and minimises it in a shrinking trust region; for BFGS with gradients by finite differences; and for BFGS with the GRAPE gradient, which costs one sweep forwards and one backwards. Medians and ranges of five starts. With $N=2$ slices the gate is out of reach. COBYLA needs at least the $N+1$ values of its first model, and in fact about $N^{0.6}$ propagations, for the gate has only three effective directions, which its models soon find; finite differences need about $N^{1.1}$, the GRAPE gradient about $N^{0.2}$. From $N=8$ on COBYLA is the cheaper of the two methods that see only values, by a factor of $6$ at $N=128$; the GRAPE gradient is cheaper still, by a factor of $3.6$ at $N=4$ and of $10$ at $N=128$, and each propagation costs $N$ exponentials besides. (b) The course of one run with $N=32$. (c) COBYLA as the engine of CRAB, with a few random frequencies \citep{caneva_chopped_2011,doria_optimal_2011}: with two frequencies three of four random draws stall in a local optimum, whereas adding a new random frequency whenever COBYLA stops \citep{rach_dressing_2015} reaches $10^{-6}$ in all four, after $6$ to $19$ frequencies and $700$ to $2300$ evaluations. Generated by \texttt{code/ch12\_blackbox.py}.}\label{fig:ch12:blackbox}
+\end{figure}}
 \end{frame}
 
 \begin{frame}\ft{Software}
-\ona{Most packages implement GRAPE, often with one or two further algorithms. A non-exhaustive list: QuTiP \cite{johansson2012qutip} (GRAPE, CRAB), the Krotov package \cite{goerz2020}, DYNAMO \cite{DYNAMO} (GRAPE and Krotov, MATLAB), QuOCS \cite{rossignolo2023quocs} (GRAPE, dCRAB, open- and closed-loop), Quandary \cite{gunther2021quandary} (open systems, parallel, C++), QOPT \cite{teske2022qopt} (noise), QEngine \cite{sorensen2019qengine} and OCTBEC \cite{HOHENESTER2014194} (cold atoms), Spinach \cite{spinach} and SpinDrops \cite{Spindrops} (magnetic resonance), WavePacket \cite{schmidt2018wavepacket}, and the general-purpose optimal control solvers Bocop \cite{Bocop} and HamPath \cite{caillau2012differential} (shooting). For polynomial optimisation, TSSOS \cite{TSSOS,ChordalTSSOS} and HomotopyContinuation.jl \cite{HomotopyContinuation.jl} in Julia are the tools used for QCPOP below.}
-\onp{\begin{itemize}
-    \item Quantum: QuTiP (GRAPE, CRAB), Krotov, DYNAMO, QuOCS (dCRAB), Quandary (open systems), QOPT, QEngine/OCTBEC (BEC), Spinach/SpinDrops (NMR), WavePacket.
-    \item General optimal control: Bocop, HamPath (shooting, conjugate points).
-    \item Polynomial optimisation: TSSOS, HomotopyContinuation.jl (Julia).
-    \item In these notes: \texttt{numpy}/\texttt{scipy} scripts in \texttt{code/}.
+\ona{Most packages implement GRAPE, often with one or two other methods. Among those freely available are QuTiP \citep{johansson2012qutip}, with GRAPE and CRAB; the Krotov package \citep{goerz2020}; DYNAMO \citep{DYNAMO}, with GRAPE and Krotov in MATLAB; QuOCS \citep{rossignolo2023quocs}, with dCRAB for closed-loop optimisation on an experiment; Quandary \citep{gunther2021quandary}, for open systems on parallel computers; QOPT \citep{teske2022qopt}, with noise; QEngine \citep{sorensen2019qengine} and OCTBEC \citep{HOHENESTER2014194}, for cold atoms; Spinach \citep{spinach} and SpinDrops \citep{Spindrops}, for magnetic resonance; and WavePacket \citep{schmidt2018wavepacket}. The general solvers of optimal control Bocop \citep{Bocop} and HamPath \citep{caillau2012differential} implement direct methods and shooting. For the polynomial problems of Section~\ref{sec:ch12:global}, TSSOS \citep{TSSOS,ChordalTSSOS} and HomotopyContinuation.jl \citep{HomotopyContinuation.jl} are written in Julia, and \texttt{pysparsepmi} \citep{pysparsepmi}, which we use, in Python.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Quantum: QuTiP, Krotov, DYNAMO, QuOCS (dCRAB), Quandary (open systems), QOPT, QEngine and OCTBEC, Spinach and SpinDrops, WavePacket.
+    \item General optimal control: Bocop, HamPath (shooting).
+    \item Polynomial optimisation: TSSOS, HomotopyContinuation.jl; \texttt{pysparsepmi} in these notes.
 \end{itemize}}
 \end{frame}
 
-\section{Shooting methods}
+\section{Shooting}\label{sec:ch12:shooting}
 
-\begin{frame}\ft{Shooting: the \PMP\ as a boundary value problem}
-\ona{The \PMP\ of \Chap~\ref{C.GeometryControl} turns the optimal control problem into a two-point boundary value problem: state $\psi$ and costate $\chi$ obey Hamilton's equations for the Pontryagin Hamiltonian $\HP$, the control is eliminated through the maximisation condition $u(t)=u^*(\psi(t),\chi(t))$, the initial state is prescribed and the final costate is prescribed by the terminal cost. The only unknown is the initial costate $\chi(0)$. A shooting method treats $\chi(0)$ as the parameter: integrate the coupled equations forward, evaluate how far the final state misses its target (or how far the final costate misses its transversality condition), and adjust $\chi(0)$ with a root finder or a black-box optimiser. The name comes from aiming a projectile: the initial condition is the only thing one can change.}
+\begin{frame}\ft{Shooting the boundary-value problem}
+\ona{The maximum principle of \Chap~\ref{C.GeometryControl} reduces an optimal control problem to a boundary-value problem. The state and the adjoint obey Hamilton's equations for the Pontryagin Hamiltonian $\HP$; the control is eliminated by the maximisation condition, $u(t)=u^\star(\psi(t),\chi(t))$; and the state is given at $t=0$, while the adjoint, or the state, is given at $t=T$. Were the initial adjoint $\chi(0)$ known, a single integration forwards would deliver the extremal. Shooting treats $\chi(0)$ as the unknown. It integrates forwards from a guess, measures by how much the conditions at $t=T$ are missed, and corrects the guess by Newton's method or by any of the optimisers above. The name recalls the gunner, who can choose the elevation and the charge but nothing after.\endgraf}
 \begin{algorithm2e}[H]
-\KwIn{initial state $\psi_0$, terminal time $T$, guess $\chi_0$}
-\Repeat{$\|\psi(T)-\psi_{\mathrm{target}}\|<\text{tol}$}{
-integrate $\dot\psi=\partial_\chi\HP$, $\dot\chi=-\partial_\psi\HP$ with $u=u^*(\psi,\chi)$ from $(\psi_0,\chi_0)$ on $[0,T]$\;
-update $\chi_0$ by a Newton / quasi-Newton step on the shooting function $\chi_0\mapsto\psi(T)-\psi_{\mathrm{target}}$\;}
-\KwOut{$u(t)=u^*(\psi(t),\chi(t))$}
-\caption{Single shooting for the \PMP\ boundary value problem.}\label{alg:ch12:shooting}
+\KwIn{initial state $\psi_0$, final time $T$, guess $\chi_0$}
+\Repeat{$\norm{\psi(T)-\psi_{\mathrm{target}}}<\mathrm{tol}$}{
+integrate $\dot\psi=\partial_\chi\HP$, $\dot\chi=-\partial_\psi\HP$ with $u=u^\star(\psi,\chi)$ from $(\psi_0,\chi_0)$ over $[0,T]$\;
+correct $\chi_0$ by a Newton or quasi-Newton step on the shooting function $\chi_0\mapsto\psi(T)-\psi_{\mathrm{target}}$\;}
+\KwOut{$u(t)=u^\star(\psi(t),\chi(t))$}
+\caption{Single shooting for the boundary-value problem of the \PMP.}\label{alg:ch12:shooting}
 \end{algorithm2e}
-\ona{Shooting is very accurate when the extremals are regular (no switchings, no singular arcs) and gives the optimal control in closed form along the way. It struggles with bang-bang controls, where the shooting function is discontinuous and switching times are hard to detect \cite{bonnard2003singular}; multiple shooting, which splits $[0,T]$ into sub-intervals with matching conditions, and continuation in a parameter (HamPath, Bocop) mitigate this.}
-\onp{\begin{itemize}
-    \item Unknown: $\chi(0)$ only. Shooting function: $\chi(0)\mapsto$ miss at $T$; solve by Newton.
-    \item Very precise for \emph{regular} extremals; delivers $u$ in closed form along the extremal.
-    \item Hard for bang-bang/singular arcs (discontinuous shooting function); remedies: multiple shooting, continuation.
+\ona{When the extremals are regular, shooting is very accurate, and it delivers the control as a function of the state and the adjoint into the bargain. Otherwise it is fragile. Near a switch of a bang-bang control the shooting function is not differentiable, and singular arcs are not determined by the maximisation at all \citep{bonnard2003singular}; and Newton's method converges only from a neighbourhood of the solution, so that a good guess is half the battle. Multiple shooting, which divides $[0,T]$ into intervals with matching conditions at their ends, and continuation in a parameter of the problem, as in HamPath \citep{caillau2012differential} and Bocop \citep{Bocop}, are the usual remedies.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Unknown: $\chi(0)$ only; shooting function $\chi(0)\mapsto$ the miss at $T$; Newton.
+    \item Very accurate for \emph{regular} extremals; the control comes in closed form.
+    \item Fragile at switches and singular arcs; remedies: multiple shooting, continuation.
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{Example: time-optimal transfer on the Bloch sphere by shooting}
-\ona{For the driftless qubit $H=\tfrac{u_x}{2}\sigma_x+\tfrac{u_y}{2}\sigma_y$ with $u_x^2+u_y^2\le1$, the Bloch vector obeys $\dot x=u_yz$, $\dot y=-u_xz$, $\dot z=-u_yx+u_xy$, and the time-optimal transfer from $(1,0,0)$ to $(0,1,0)$ saturates the bound. With costate $p=(p_x,p_y,p_z)$ the Pontryagin Hamiltonian is $\HP=u_x(p_zy-p_yz)+u_y(p_xz-p_zx)+p_0$, and maximisation gives $u_x=(p_zy-p_yz)/h$, $u_y=(p_xz-p_zx)/h$ with $h$ the norm of the two brackets. Since the final time is free, $\HP=0$. The extremals can be integrated in closed form \cite{PRXQuantumsugny}: the minimum time is $T^\star=\pi\sqrt3/2$ and the optimal initial costate is $(p_x(0),1/\sqrt3,\pm1)$ with $p_x(0)$ arbitrary; the two signs give the two trajectories mirrored in the equator. A shooting iteration on $(p_y(0),p_z(0))$, normalising $p_0=-1$, converges to these values to high precision. Scanning $p(0)$ over the unit sphere and plotting the final distance to the target gives a global picture of the landscape of extremals (Figure~\ref{fig:ch12:shooting}). \Chap~\ref{C.Revisited} returns to this example.}
-\onp{\begin{itemize}
-    \item Driftless qubit, $\|u\|\le1$: $\HP=u_x(p_zy-p_yz)+u_y(p_xz-p_zx)+p_0$, $\HP=0$ (free time).
-    \item Maximisation: $u\propto$ the two brackets, $\|u\|=1$ (regular extremal).
-    \item Closed form \cite{PRXQuantumsugny}: $T^\star=\pi\sqrt3/2$, $p(0)=(\ast,1/\sqrt3,\pm1)$.
-    \item Shooting on $(p_y(0),p_z(0))$ recovers this to machine precision.
+\begin{frame}\ft{Time-optimal transfer by shooting}
+\ona{For the driftless qubit $H=\tfrac{u_x}{2}\sigma_x+\tfrac{u_y}{2}\sigma_y$ with $u_x^2+u_y^2\le1$, the Bloch vector obeys $\dot x=u_yz$, $\dot y=-u_xz$, $\dot z=-u_yx+u_xy$, and we ask for the quickest transfer from $(1,0,0)$ to $(0,1,0)$. With the adjoint $p=(p_x,p_y,p_z)$ the Pontryagin Hamiltonian is $\HP=u_x(p_zy-p_yz)+u_y(p_xz-p_zx)+p_0$, its maximisation gives $u_x=(p_zy-p_yz)/h$ and $u_y=(p_xz-p_zx)/h$, with $h$ the length of the vector of the two brackets, and since the final time is free, $\HP=0$. The extremals can be integrated in closed form \citep{PRXQuantumsugny}: the least time is $T^\star=\pi\sqrt3/2$, and the optimal initial adjoints are $(p_x(0),1/\sqrt3,\pm1)$ with $p_x(0)$ arbitrary, the two signs giving two trajectories mirrored in the equator. Shooting on $(p_y(0),p_z(0))$, with $p_0=-1$, recovers these values to the precision of the machine, and a scan of $p(0)$ over the unit sphere shows the whole landscape of the shooting function (Figure~\ref{fig:ch12:shooting}). We return to this example in \Chap~\ref{C.Revisited}.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Driftless qubit, $\norm u\le1$: $\HP=u_x(p_zy-p_yz)+u_y(p_xz-p_zx)+p_0$, $\HP=0$ (free time).
+    \item Maximisation: $u$ along the two brackets, $\norm u=1$ (regular extremal).
+    \item Closed form \citep{PRXQuantumsugny}: $T^\star=\pi\sqrt3/2$, $p(0)=(\ast,1/\sqrt3,\pm1)$; shooting recovers it.
 \end{itemize}}
 \end{frame}
 
 \begin{frame}\ft{The landscape of the shooting function}
-\ona{Figure~\ref{fig:ch12:shooting} shows the shooting function of this example in two ways. On the left the initial costate ranges over the unit sphere and the final time is held at $T^\star$. Since $p_x(0)$ enters neither the control nor the trajectory, the miss is constant along each meridian through $\pm e_x$, and it vanishes on the two meridians of the optimal costates. On the right, $\HP=0$ with $p_0=-1$ fixes $\abs{p_z(0)}=1$, and the unknowns are $p_y(0)$ and the free final time $T$. The zeros are isolated: the optimum at $(1/\sqrt3,\pi\sqrt3/2)$ and, above it, the extremals with $p_y(0)=(2k-1)/\sqrt{4k-1}$, which reach the target at $T=\pi\sqrt{4k-1}/2$, later than they need. Newton's method converges to whichever zero lies nearest its starting point. Shooting finds extremals; only a comparison of their times tells which of them is optimal.
+\ona{Figure~\ref{fig:ch12:shooting} shows the shooting function of this example in two ways. On the left the initial adjoint ranges over the unit sphere and the final time is held at $T^\star$. Since $p_x(0)$ enters neither the control nor the trajectory, the miss is constant along each meridian through $\pm e_x$, and it vanishes on the two meridians of the optimal adjoints. On the right, $\HP=0$ with $p_0=-1$ fixes $\abs{p_z(0)}=1$, and the unknowns are $p_y(0)$ and the free final time $T$. The zeros are isolated: the optimum at $(1/\sqrt3,\pi\sqrt3/2)$, and above it the extremals with $p_y(0)=(2k-1)/\sqrt{4k-1}$, which reach the target at $T=\pi\sqrt{4k-1}/2$, later than they need. Newton's method converges to whichever zero lies nearest its starting point. Shooting finds extremals; only a comparison of their times tells which is optimal.
 \begin{figure}[tbp]\centering
 \resizebox{\linewidth}{!}{\input{figures/ch12_shooting.tex}}
-\caption{The shooting function of the time-optimal transfer of the qubit from $(1,0,0)$ to $(0,1,0)$. (a) The distance $\abs{q(T^\star)-q_{\mathrm{target}}}$ at $T^\star=\pi\sqrt3/2$ for initial costates $p(0)$ on the unit sphere, in bands. It does not depend on $p_x(0)$, and it vanishes on the two meridians $p(0)=(\,\cdot\,,1/\sqrt3,\pm1)$ (red; dotted behind the sphere). (b) The same distance against the initial costate $p_y(0)$, with $p_z(0)=1$, and the free final time $T$. The star is the optimum and the open circles are two later extremals, at $p_y(0)=(2k-1)/\sqrt{4k-1}$ and $T=\pi\sqrt{4k-1}/2$ for $k=1,2,3$. The black paths are two runs of a damped Gauss--Newton iteration, which converge to $10^{-15}$ in $7$ and $5$ steps, the first to the optimum and the second to a later extremal. Generated by \texttt{code/ch12\_shooting.py}.}\label{fig:ch12:shooting}
+\caption{The shooting function of the time-optimal transfer of the qubit from $(1,0,0)$ to $(0,1,0)$. (a) The distance $\abs{q(T^\star)-q_{\mathrm{target}}}$ at $T^\star=\pi\sqrt3/2$ for initial adjoints $p(0)$ on the unit sphere, in bands. It does not depend on $p_x(0)$, and it vanishes on the two meridians $p(0)=(\,\cdot\,,1/\sqrt3,\pm1)$ (red; dotted behind the sphere). (b) The same distance against the initial adjoint $p_y(0)$, with $p_z(0)=1$, and the free final time $T$. The star is the optimum and the open circles are two later extremals, at $p_y(0)=(2k-1)/\sqrt{4k-1}$ and $T=\pi\sqrt{4k-1}/2$ for $k=1,2,3$. The black paths are two runs of a damped Gauss--Newton iteration, which converge to $10^{-15}$ in $7$ and $5$ steps, the first to the optimum and the second to a later extremal. Generated by \texttt{code/ch12\_shooting.py}.}\label{fig:ch12:shooting}
 \end{figure}}
 \onp{\begin{center}\resizebox{0.9\linewidth}{!}{\input{figures/ch12_shooting.tex}}\end{center}
 {\small Newton converges to the nearest zero; the later zeros are extremals, not optima.}}
 \end{frame}
 
-\section{Gradient methods tailored to quantum dynamics}
+\section{GRAPE and Krotov's method}\label{sec:ch12:grape}
 
-\begin{frame}\ft{Gradient descent on a piecewise-constant control}
-\ona{Take $u$ piecewise constant with $N$ slices and a terminal cost $\costC(u)=G(\psi(T))$. If $\costC$ is differentiable, the direction of steepest descent is $-\partial\costC/\partial u_n$, and the update}
+\begin{frame}\ft{Steepest descent on a piecewise-constant control}
+\ona{Let the control be piecewise constant on $N$ slices and let the cost be terminal, $\costC(u)=G(\psi(T))$. If $\costC$ is differentiable, it decreases most steeply in the direction $-\partial\costC/\partial u$, and the step}
 \begin{equation}\label{eq:ch12:gd}
-    u_n' = u_n-\epsilon\,\frac{\partial\costC(u)}{\partial u_n},\qquad n=1,\dots,N,
+    u_n' = u_n-\epsilon\,\frac{\partial\costC}{\partial u_n},\qquad n=1,\dots,N,
 \end{equation}
-\ona{decreases the cost for small enough $\epsilon>0$, since $\costC(u')=\costC(u)-\epsilon\|\partial_u\costC\|^2+\bigO{\epsilon^2}$. The step size is chosen by hand, by a line search, or replaced by conjugate-gradient or quasi-Newton (BFGS) directions; second-order variants exist \cite{grape2}. The expensive and interesting part is the gradient. Finite differences need $N+1$ propagations per gradient; the observation of GRAPE \cite{khaneja_optimal_2005} is that two suffice.}
-\onp{\begin{itemize}
-    \item $u_n'=u_n-\epsilon\,\partial\costC/\partial u_n$; step size by hand, line search, or BFGS.
-    \item Finite differences: $N+1$ propagations per gradient. \alert{GRAPE: two.}
+\ona{lowers the cost for every sufficiently small $\epsilon>0$, since $\costC(u')=\costC(u)-\epsilon\norm{\partial_u\costC}^2+\bigO{\epsilon^2}$. The step may be fixed, found by a line search, or replaced by the directions of conjugate gradients or of BFGS. The interesting part is the gradient. By finite differences it needs $N+1$ propagations. The observation behind GRAPE, for gradient ascent pulse engineering, is that two suffice \citep{khaneja_optimal_2005}.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item $u_n'=u_n-\epsilon\,\partial\costC/\partial u_n$; $\epsilon$ fixed, by line search, or BFGS.
+    \item Finite differences: $N+1$ propagations per gradient. \alert{GRAPE: two} \citep{khaneja_optimal_2005}.
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{The GRAPE gradient}
-\ona{Let $H(t)=\Hdrift+u(t)\Hctrl[1]$ with $u$ piecewise constant, $U_n=\ee^{-\imath\Delta t(\Hdrift+u_n\Hctrl[1])}$, forward states $\ket{\psi_n}=U_n\cdots U_1\ket{\psi_0}$ and $\costC=G(\ket{\psi_N})$. Only $U_n$ depends on $u_n$, so by the chain rule}
+\begin{frame}\ft{The gradient from two sweeps}
+\ona{Let $H(t)=\Hdrift+u(t)\Hctrl[1]$, let $U_n=\ee^{-\imath\Delta t(\Hdrift+u_n\Hctrl[1])}$ be the propagator of the $n$-th slice, and let $\ket{\psi_n}=U_n\cdots U_1\ket{\psi_0}$, so that $\ket{\psi(T)}=\ket{\psi_N}$. Only $U_n$ depends on $u_n$. Writing the derivative of the real function $G$ with respect to the complex vector $\ket{\psi_N}$ as a row vector, the chain rule gives}
 \begin{equation}\label{eq:ch12:chain}
-    \frac{\partial G}{\partial u_n}=\frac{\partial G}{\partial\ket{\psi_N}}\,U_N\cdots U_{n+1}\,\frac{\partial U_n}{\partial u_n}\,U_{n-1}\cdots U_1\ket{\psi_0}+\text{c.c.}
+    \frac{\partial G}{\partial u_n}=2\operatorname{Re}\Big(\frac{\partial G}{\partial\ket{\psi_N}}\,U_N\cdots U_{n+1}\,\frac{\partial U_n}{\partial u_n}\,\ket{\psi_{n-1}}\Big).
 \end{equation}
-\ona{The derivative of the exponential is given by the formula of \citet{wilcox1967exponential}, $\partial_\theta\ee^{tA}=\ee^{tA}\int_0^t\ee^{-sA}\partial_\theta A\,\ee^{sA}\,\mathrm{d}s$, whence $\partial_{u_n}U_n=-\imath\Delta t\,U_n\overline{H}_1$ with $\overline H_1$ the average of $\Hctrl[1]$ in the Heisenberg picture over the slice; for small $\Delta t$, $\overline H_1\approx\Hctrl[1]$ and $\partial_{u_n}U_n\approx-\imath\Delta t\,\Hctrl[1]U_n$. Define the backward-propagated costate $\bra{\chi_N}=\partial G/\partial\ket{\psi_N}$, $\bra{\chi_n}=\bra{\chi_N}U_N\cdots U_{n+1}$. Then}
+\ona{The derivative of the exponential is given by the formula of \citet{wilcox1967exponential},}
+\begin{equation}\label{eq:ch12:wilcox}
+    \partial_u\ee^{-\imath\Delta tH}=-\imath\int_0^{\Delta t}\ee^{-\imath(\Delta t-s)H}\,\Hctrl[1]\,\ee^{-\imath sH}\,\mathrm{d}s=-\imath\Delta t\,\overline{H}_1U_n ,
+\end{equation}
+\ona{where $\overline H_1$ is the average of $\ee^{-\imath sH}\Hctrl[1]\ee^{\imath sH}$ over the slice; for short slices $\overline H_1=\Hctrl[1]+\bigO{\Delta t\,\norm{\comm{H}{\Hctrl[1]}}}$. Define the adjoint by one sweep backwards,}
+\begin{equation}\label{eq:ch12:adjoint}
+    \bra{\chi_N}=\frac{\partial G}{\partial\ket{\psi_N}},\qquad \bra{\chi_n}=\bra{\chi_N}U_N\cdots U_{n+1}.
+\end{equation}
+\ona{Then, to the first order in $\Delta t$,}
 \begin{equation}\label{eq:ch12:grape}
     \frac{\partial G}{\partial u_n}=2\Delta t\,\operatorname{Im}\braket{\chi_n|\Hctrl[1]|\psi_n},\qquad
-    \delta u_n=-\epsilon\,\operatorname{Im}\braket{\chi_n|\Hctrl[1]|\psi_n}.
+    \delta u_n=-\epsilon\,\operatorname{Im}\braket{\chi_n|\Hctrl[1]|\psi_n},
 \end{equation}
-\ona{One forward propagation of $\psi$ and one backward propagation of $\chi$ give all $N$ components of the gradient. For $G_1=1-\abs{\braket{\psi_f|\psi_N}}^2$ the final costate is $\ket{\chi_N}=-\braket{\psi_f|\psi_N}\ket{\psi_f}$; for $G_2=1-\operatorname{Re}\braket{\psi_f|\psi_N}$ it is $-\tfrac12\ket{\psi_f}$. Several controls, density matrices (vectorised, \Chap~\ref{C.Open}) and unitary targets are handled identically.}
-\onp{\begin{itemize}
-    \item $\partial_{u_n}U_n\approx-\imath\Delta t\,\Hctrl[1]U_n$ (Wilcox formula, small $\Delta t$).
-    \item Costate $\bra{\chi_n}=\bra{\chi_N}U_N\cdots U_{n+1}$, $\bra{\chi_N}=\partial G/\partial\ket{\psi_N}$.
-    \item \alert{One forward, one backward sweep} gives the whole gradient.
-    \item $G_1=1-\abs{\braket{\psi_f|\psi_N}}^2$: $\ket{\chi_N}=-\braket{\psi_f|\psi_N}\ket{\psi_f}$.
+\ona{and one sweep forwards for the states and one backwards for the adjoints give all $N$ components of the gradient. For $G_1=1-\abs{\braket{\psi_f|\psi_N}}^2$ the adjoint starts from $\ket{\chi_N}=-\braket{\psi_f|\psi_N}\ket{\psi_f}$, and for $G_2$ from $-\tfrac12\ket{\psi_f}$. Several controls, unitary targets and density matrices are handled in the same way; this is the computation of \eqref{eq:ch09:qmax}, which \Chap~\ref{C.GeometryControl} drew for the driven qubit.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Wilcox: $\partial_{u_n}U_n=-\imath\Delta t\,\overline H_1U_n$, and $\overline H_1\approx\Hctrl[1]$ for short slices.
+    \item Adjoint $\bra{\chi_n}=\bra{\chi_N}U_N\cdots U_{n+1}$, $\bra{\chi_N}=\partial G/\partial\ket{\psi_N}$.
+    \item \eqref{eq:ch12:grape}: \alert{one sweep forwards, one backwards}, whatever $N$.
+    \item $G_1$: $\ket{\chi_N}=-\braket{\psi_f|\psi_N}\ket{\psi_f}$.
 \end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{How good is the gradient?}
+\ona{The first-order formula \eqref{eq:ch12:grape} replaces the average $\overline H_1$ by $\Hctrl[1]$, and so commits an error proportional to $\Delta t$ and to the commutator $\comm{H}{\Hctrl[1]}$. Figure~\ref{fig:ch12:gradient} measures it for the driven qubit of \Chap~\ref{C.StateSpace}. The relative error is $0.64\,\Delta t$, and it vanishes when the drift commutes with the control. On a pulse of ten slices it amounts to a third of the gradient, and it admits a simple interpretation: the exact gradient with respect to $u_n$ is the average over the slice of the gradient of the continuous problem, whereas the first-order formula samples that gradient at the end of the slice. The symmetrised formula $-\tfrac{\imath}{2}\Delta t\,(\Hctrl[1]U_n+U_n\Hctrl[1])$ is accurate to the second order, and the exact derivative, by the Fr\'echet derivative of the exponential \citep{almohy2009frechet} or by the block matrix \eqref{eq:ch12:auxmatrix} of \citet{vanloan1978computing}, needs no more sweeps. Finite differences are accurate too, but each gradient costs $N+1$ propagations where the sweeps cost two. Where the slices are long, or where a quasi-Newton method is to build its curvature from successive gradients, the exact derivative is to be preferred.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item First order: relative error $0.64\,\Delta t$, from $\comm{H}{\Hctrl[1]}$; exact when they commute.
+    \item The exact gradient averages over the slice; the first-order formula samples its end.
+    \item Exact derivatives (Fr\'echet, or the block matrix \eqref{eq:ch12:auxmatrix}) cost the same two sweeps; finite differences cost $N+1$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{How good is the gradient, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_gradient.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_gradient.tex}}
+\caption{How good is the gradient of GRAPE? The transfer $\ket0\to\ket1$ of the driven qubit of \Chap~\ref{C.StateSpace} ($\omega=1$, $T=5$), at the guess $u(t)=\tfrac12\sin(\pi t/T)$ of Figure~\ref{fig:ch12:grape}, sampled on $N$ slices of length $\Delta t=T/N$. (a) The relative error, against $\Delta t$, of three gradients, each measured against the exact derivative of the propagators of the slices, the Fr\'echet derivative of the exponential: the first-order formula $\partial U_n/\partial u_n\approx-\imath\Delta t\,\Hctrl[1]U_n$ (red), the symmetrised formula $-\tfrac{\imath}{2}\Delta t\,(\Hctrl[1]U_n+U_n\Hctrl[1])$ (gold), and central differences with the step $10^{-6}$ (grey). The first-order error is $0.64\,\Delta t$. It comes from the commutator $\comm{H}{\Hctrl[1]}$: when $\omega=0$, so that the two commute, the formula is exact. The symmetrised formula is of the second order. (b) The cost of one gradient, in propagations over $[0,T]$, counted in the code: two for GRAPE, two for the exact gradient, and $N+1$ for one-sided differences. (c) The gradient $(\partial\Fid/\partial u_n)/\Delta t$ along a pulse of $N=10$ slices: exact (blue), of the first order (red, dashed, $32\%$ wrong in norm), and the limit $\Delta t\to0$ (grey). The exact gradient averages the limit over each slice, whereas the first-order formula samples it at the end of the slice. Generated by \texttt{code/ch12\_gradient.py}.}\label{fig:ch12:gradient}
+\end{figure}}
 \end{frame}
 
 \begin{frame}[fragile]\ft{GRAPE in twelve lines of Python}
-\ona{The following excerpt from \texttt{code/ch12\_grape.py} implements \eqref{eq:ch12:grape} for the transfer $\ket0\to\ket1$ under $H=\tfrac\Delta2\sigma_z+\tfrac{u}{2}\sigma_x$; \texttt{psi[n+1]} is $\ket{\psi_n}$ and \texttt{chi[n+1]} is $\ket{\chi_n}$ in the notation above.}
-\ona{\lstinputlisting[style=python,firstline=25,lastline=39]{code/ch12_grape.py}}
-\onp{\lstinputlisting[style=python,basicstyle=\ttfamily\scriptsize,firstline=25,lastline=39]{code/ch12_grape.py}}
+\ona{The following excerpt from \texttt{code/ch12\_grape.py} computes the fidelity $\Fid=\abs{\braket{1|\psi(T)}}^2$ of the transfer $\ket0\to\ket1$ for the driven qubit, together with its gradient \eqref{eq:ch12:grape}, by one sweep forwards and one backwards; \texttt{psi[n]} is $\ket{\psi_n}$ and \texttt{chi[n]} is $\ket{\chi_{n+1}}$ in the notation above.}
+\ona{\lstinputlisting[style=python,firstline=54,lastline=65]{code/ch12_grape.py}}
+\onp{\lstinputlisting[style=python,basicstyle=\ttfamily\scriptsize,firstline=54,lastline=65]{code/ch12_grape.py}}
 \end{frame}
 
 \begin{frame}\ft{GRAPE at work}
-\ona{Figure~\ref{fig:ch12:grape} shows the convergence of the infidelity and the resulting pulse for $\Delta=0.5$, $T=6$, $N=40$ slices, a constant initial guess and a small energy penalty $\tfrac{p_0}{2}\int u^2$, which adds $-\epsilon p_0u_n$ to the update. Convergence is fast and monotone once $\epsilon$ is small enough; the final infidelity is limited by the penalty.}
-\ona{\begin{figure}[h]\centering
-\resizebox{0.48\linewidth}{!}{\input{figures/ch12_grape_conv.tex}}\hfill
-\resizebox{0.48\linewidth}{!}{\input{figures/ch12_grape_pulse.tex}}
-\caption{GRAPE for the qubit transfer $\ket0\to\ket1$ with drift $\Delta=0.5$ and $N=40$ slices. Left: infidelity per iteration (log scale). Right: initial guess and optimised pulse. Generated by \texttt{code/ch12\_grape.py}.}\label{fig:ch12:grape}
+\ona{Figure~\ref{fig:ch12:grape} shows GRAPE on the driven qubit of \Chap~\ref{C.StateSpace}, for the transfer $\ket0\to\ket1$ in the time $T=5$, with fifty slices and the guess $u(t)=\tfrac12\sin(\pi t/T)$, for which the infidelity is $0.87$. Gradient ascent with the fixed step $\epsilon=2$ climbs steadily and reaches $10^{-6}$ after $43$ iterations, each of which costs one sweep forwards and one backwards. With the step $\epsilon=24$ it overshoots and wanders, and after sixty iterations the infidelity is still $0.035$. Krotov's method with the same nominal step improves at every iteration and reaches $10^{-6}$ after five; L-BFGS \citep{liu1989limited} reaches it after seven evaluations of the fidelity and its gradient. The choice of step is thus no detail, and the methods that choose it for themselves, by a sequential update or by curvature, are the ones used in practice.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Driven qubit, $\ket0\to\ket1$, $T=5$, $50$ slices; guess with $1-\Fid=0.87$.
+    \item Fixed step $\epsilon=2$: $10^{-6}$ after $43$ iterations; $\epsilon=24$: wanders.
+    \item Krotov, same step: monotone, $10^{-6}$ after $5$. L-BFGS: after $7$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{GRAPE at work, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_grape.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_grape.tex}}
+\caption{GRAPE at work. The driven qubit of \Chap~\ref{C.StateSpace} ($\omega=1$) is to be taken from $\ket0$ to $\ket1$ in the time $T=5$ by a control constant on each of $50$ slices. The guess is $u(t)=\tfrac12\sin(\pi t/T)$, for which $1-\Fid=0.87$. (a) The pulse after $0$, $10$, $20$ and $30$ steps of gradient ascent with the fixed step $\epsilon=2$ (blue, darkening), and after $60$ (red), when $1-\Fid\approx10^{-9}$. (b) The path of the Bloch vector under the final pulse. (c) The infidelity against the iteration, each iteration being one sweep forwards and one backwards (for L-BFGS, one evaluation of $\Fid$ and its gradient). With $\epsilon=2$ the ascent proceeds steadily and reaches $10^{-6}$ after $43$ iterations. With $\epsilon=24$ it overshoots and wanders, and after $60$ iterations $1-\Fid$ is still $0.035$. Krotov's method, with the same nominal step, decreases the infidelity at every iteration and reaches $10^{-6}$ after $5$; L-BFGS reaches it after $7$ evaluations. Generated by \texttt{code/ch12\_grape.py}.}\label{fig:ch12:grape}
 \end{figure}}
-\onp{\begin{center}
-\resizebox{0.48\linewidth}{!}{\input{figures/ch12_grape_conv.tex}}\hfill
-\resizebox{0.48\linewidth}{!}{\input{figures/ch12_grape_pulse.tex}}
-\end{center}
-Qubit transfer $\ket0\to\ket1$, $\Delta=0.5$, $N=40$, energy penalty $10^{-3}$ (\texttt{code/ch12\_grape.py}).}
 \end{frame}
 
-\begin{frame}\ft{GRAPE is the discretised maximum principle}
-\ona{Let $\Delta t\to0$. The first variation of the augmented cost $S$ from \Chap~\ref{C.GeometryControl} under a control variation $\delta u$ is $\delta S=-\int_0^T\partial_u\HP\,\delta u\,\mathrm{d}t$, so the choice $\delta u=\epsilon\,\partial_u\HP$ gives $\delta S=-\epsilon\int_0^T(\partial_u\HP)^2\mathrm{d}t<0$. With the Pontryagin Hamiltonian of the Schr\"odinger equation, $\HP=\operatorname{Im}\braket{\chi|H(u)|\psi}$, this is $\delta u=-\epsilon\operatorname{Im}\braket{\chi|\Hctrl[1]|\psi}$: exactly \eqref{eq:ch12:grape}. GRAPE is a time discretisation of a gradient flow on the \PMP; its costate is the adjoint state; the equivalence holds for the weak \PMP\ (open control set). The maximisation condition of the strong \PMP\ is what a converged GRAPE control satisfies.}
+\begin{frame}\ft{Krotov's method}
+\ona{The method of \citet{krotov1983iterative}, brought to quantum control by Tannor and his colleagues and developed further by \citet{koch2012} and \citet{goerz2020}, uses the same two sweeps but spends them differently. The adjoint is propagated backwards with the old control, as in GRAPE. The state is then propagated forwards slice by slice, and on each slice the control is updated at once, using the state that the new controls on the earlier slices have produced,}
+\begin{equation}\label{eq:ch12:krotov}
+    u_n^{(k+1)}=u_n^{(k)}-\frac{1}{\lambda}\operatorname{Im}\braket{\chi_n^{(k)}|\Hctrl[1]|\psi_n^{(k+1)}},
+\end{equation}
+\ona{with a step parameter $\lambda>0$. Each iteration therefore costs the same as one of GRAPE, but the update is sequential rather than concurrent. For a suitable choice of $\lambda$, and a running cost $\tfrac{\lambda}{2}\int(u^{(k+1)}-u^{(k)})^2\,\mathrm{d}t$ that it implies, the cost decreases at every iteration; monotone convergence holds by construction, not by the choice of a step. GRAPE, in return, updates all slices together and is easily combined with BFGS. A comparison of the two is given by \citet{Jager2014} and in DYNAMO \citep{DYNAMO}.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Same two sweeps; the adjoint with the old control, the state with the \alert{new}.
+    \item Sequential update \eqref{eq:ch12:krotov}, slice by slice; step parameter $\lambda$.
+    \item Monotone convergence by construction \citep{krotov1983iterative,koch2012}; GRAPE is concurrent and pairs with BFGS.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{GRAPE is the maximum principle discretised}
+\ona{Let $\Delta t\to0$. In \Chap~\ref{C.GeometryControl} the first variation of the augmented cost under a variation $\delta u$ of the control was $\delta S=-\int_0^T\partial_u\HP\,\delta u\,\mathrm{d}t$, so that $\delta u=\epsilon\,\partial_u\HP$ gives $\delta S=-\epsilon\int_0^T(\partial_u\HP)^2\,\mathrm{d}t<0$. For the Schr\"odinger equation $\HP=\operatorname{Im}\braket{\chi|H(u)|\psi}$ by \eqref{eq:ch09:qHP}, and the variation becomes $\delta u=\epsilon\operatorname{Im}\braket{\chi|\Hctrl[1]|\psi}$. With $\chi_0=-\tfrac12$ the adjoint of the maximum principle ends at $-\partial G/\partial\ket{\psi(T)}$, the negative of the adjoint of GRAPE, and the variation is \eqref{eq:ch12:grape}.}
 \begin{propn}\label{prop:ch12:grape-pmp}
-The GRAPE update \eqref{eq:ch12:grape} is the Euler discretisation of the continuous-time gradient flow $\dot u=\epsilon\,\partial_u\HP(\psi,\chi,u)$ along the state and costate of the \PMP\ boundary value problem.
+The GRAPE update \eqref{eq:ch12:grape} is the explicit Euler discretisation, in the iteration, of the gradient flow $\partial_\tau u(t)=\epsilon\,\partial_u\HP\big(\psi(t),\chi(t),u(t)\big)$, in which $\psi$ is integrated forwards and $\chi$ backwards for the current control. Its rest points with $\abs{u}<u_0$ are the extremals of the weak maximum principle.
 \end{propn}
-\onp{\begin{itemize}
-    \item $\delta S=-\int_0^T\partial_u\HP\,\delta u\,\mathrm{d}t$ $\Rightarrow$ $\delta u=\epsilon\,\partial_u\HP$ decreases $S$.
-    \item $\HP=\operatorname{Im}\braket{\chi|H(u)|\psi}$ $\Rightarrow$ $\delta u=-\epsilon\operatorname{Im}\braket{\chi|\Hctrl[1]|\psi}$: this \emph{is} GRAPE.
-    \item GRAPE's costate $=$ \PMP\ adjoint state; converged GRAPE $=$ (weak) \PMP\ extremal.
+\ona{The adjoint of GRAPE is the adjoint of the maximum principle, and a converged GRAPE control satisfies $\partial_u\HP=0$ wherever it does not touch its bounds. Where it does, the strong form of the principle asks for more, that the control maximise $\HP$ over the admissible set; a projected gradient method converges to controls with that property too, as the next figure shows.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item $\delta S=-\int\partial_u\HP\,\delta u$; $\delta u=\epsilon\,\partial_u\HP$ decreases $S$.
+    \item $\HP=\operatorname{Im}\braket{\chi|H(u)|\psi}$: $\delta u=\epsilon\operatorname{Im}\braket{\chi|\Hctrl[1]|\psi}$, which \emph{is} GRAPE.
+    \item GRAPE's adjoint $=$ the adjoint of the \PMP; converged GRAPE $=$ an extremal.
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{Variants: Krotov, parametrised controls, exact gradients}
-\ona{\emph{Krotov's method} \cite{krotov1983iterative,koch2012,goerz2020} uses the same forward and backward propagations but updates the control sequentially slice by slice, using the already updated control for the forward propagation within the same iteration; with a suitable step-size functional it guarantees monotonic convergence. GRAPE updates all slices concurrently and is easier to combine with quasi-Newton acceleration; for a comparison see \cite{Jager2014,DYNAMO}.}
-\ona{\emph{Parametrised controls} \cite{skinner_optimal_2010}. If $u(t)=v(\{a_kf_k(t)\})$, e.g.\ a truncated Fourier series $u=a_0+\sum_k a_k\cos(k\omega t)+b_k\sin(k\omega t)$, the gradient with respect to the coefficients follows from the chain rule, $\partial G/\partial a_k=\sum_n(\partial G/\partial u_n)\,f_k(t_n)$: GRAPE on the slices, then one projection onto the basis. This is the gradient-based counterpart of CRAB, and it produces smooth, bandwidth-limited pulses.}
-\ona{\emph{Exact gradient} (auxiliary-matrix method). For the block matrix $\tilde H=\begin{pmatrix}H&0\\ \partial_uH&H\end{pmatrix}$ one has $\ee^{\alpha\tilde H}=\begin{pmatrix}\ee^{\alpha H}&0\\ \partial_u\ee^{\alpha H}&\ee^{\alpha H}\end{pmatrix}$ (Taylor series), so propagating the doubled system with $\tilde H$ from $(\Id,0)$ returns $U_n$ and $\partial_{u_n}U_n$ together, without the small-$\Delta t$ approximation $\overline H_1\approx\Hctrl[1]$.}
-\onp{\begin{itemize}
-    \item \textbf{Krotov}: sequential slice-by-slice update, monotone convergence by construction.
-    \item \textbf{Parametrised controls}: $\partial G/\partial a_k=\sum_n\partial_{u_n}G\,f_k(t_n)$; smooth pulses; gradient counterpart of CRAB.
-    \item \textbf{Exact gradient}: $\tilde H=\begin{pmatrix}H&0\\\partial_uH&H\end{pmatrix}$, $\ee^{\alpha\tilde H}=\begin{pmatrix}\ee^{\alpha H}&0\\\partial_u\ee^{\alpha H}&\ee^{\alpha H}\end{pmatrix}$.
+\begin{frame}\ft{Bounded controls: GRAPE finds the bang-bang control}
+\ona{The strong form of the maximum principle can be watched emerging from GRAPE. Take the time-optimal transfer of \Chap~\ref{C.GeometryControl}, $H=\tfrac12(\Delta\sigma_z+u\sigma_x)$ with $\Delta=-1$ and $\abs u\le u_0=1.5$, from $\ket0$ to $\ket1$, whose least time $t^\star=2\pi/\Omega=3.49$ is attained by two bangs, and run GRAPE at a fixed duration $T$ with L-BFGS-B, which respects the bounds. Above $t^\star$ the transfer can be made in many ways. With a small penalty on the energy GRAPE finds the control of least energy, which lies inside the bounds for $T\ge1.2t^\star$ and on them for a growing part of the time as $T$ falls towards $t^\star$ (Figure~\ref{fig:ch12:grapepmp}). At these durations the fidelity is $1$ at its maximum, its gradient and with it the switching function vanish, and the maximum principle can say nothing more. Below $t^\star$ no control makes the transfer, and the problem becomes that of the greatest fidelity in the time $T$; its maximum principle demands $u=u_0\operatorname{sgn}\Phi$, with the switching function $\Phi=\operatorname{Im}\braket{\chi|\Hctrl[1]|\psi}$ of \Chap~\ref{C.GeometryControl}. At $T=0.98t^\star$ the control of GRAPE satisfies this on $199$ of its $200$ slices, the remaining one containing the switch, and the switch lies within a slice of that of the best two-bang control in closed form. The least infidelity found by GRAPE agrees with that of two bangs to $2\cdot10^{-5}$ for every $T<t^\star$, and it vanishes from $t^\star$ on. The time-optimal control of \Chap~\ref{C.GeometryControl} is the limit of these controls as $T$ rises to $t^\star$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Ch.~9's transfer, $\abs u\le u_0$, $t^\star=3.49$; GRAPE with L-BFGS-B at fixed $T$.
+    \item $T>t^\star$: least-energy controls, on the bounds more and more as $T\to t^\star$.
+    \item $T<t^\star$: greatest fidelity; GRAPE's control is $u_0\operatorname{sgn}\Phi$, $\Phi$ from its own adjoint.
+    \item Least infidelity $=$ that of two bangs, to $2\cdot10^{-5}$; zero from $t^\star$ on.
 \end{itemize}}
 \end{frame}
 
-\section{Global optimisation: quantum control via polynomial optimisation}
+\begin{frame}\ft{GRAPE finds the bang-bang control, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_grapepmp.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_grapepmp.tex}}
+\caption{GRAPE with a bounded control finds the bang-bang control of the maximum principle. The problem is the time-optimal transfer of \Chap~\ref{C.GeometryControl}: $H=\tfrac12(\Delta\sigma_z+u\sigma_x)$ with $\Delta=-1$ and $\abs u\le u_0=1.5$, from $\ket0$ to $\ket1$, whose least time is $t^\star=2\pi/\Omega=3.49$. GRAPE drives L-BFGS-B, which respects the bounds, at a fixed $T$ on $200$ slices. (a) For $T>t^\star$ the transfer can be made in many ways, and with a small penalty on the energy GRAPE finds the control of least energy. At $T=1.5t^\star$ and $1.2t^\star$ that control lies inside the bounds; at $1.1t^\star$, $1.05t^\star$ and $1.02t^\star$ it lies on them on $33$, $50$ and $65$ per cent of the slices. At $T=0.98t^\star$ (red) no control makes the transfer, and the best one is bang-bang. (b) At $T=0.98t^\star$: the best control, and the switching function $\Phi(t)=\operatorname{Im}\braket{\chi|\Hctrl[1]|\psi}$ computed from GRAPE's own state and adjoint (scaled). The control is $u_0\operatorname{sgn}\Phi$ on every slice but the one in which $\Phi$ changes sign, as the maximum principle requires, and the switch lies within a slice of that of the best two-bang control in closed form. (c) The least infidelity against $T$: GRAPE (dots, the best of six starts) and the best two-bang control (line). They agree to $2\cdot10^{-5}$, GRAPE never doing better. For $T\le t^\star/2$ a single bang is best, and from $t^\star$ on the infidelity is zero. Generated by \texttt{code/ch12\_grapepmp.py}.}\label{fig:ch12:grapepmp}
+\end{figure}}
+\end{frame}
+
+\begin{frame}\ft{Parametrised controls and exact gradients}
+\ona{Two refinements are worth knowing. If the control is a function of a few parameters, $u(t)=v(t;a)$, for instance a truncated Fourier series, the gradient with respect to the parameters follows from that with respect to the slices by the chain rule, $\partial G/\partial a_k=\sum_n(\partial G/\partial u_n)\,\partial_{a_k}v(t_n;a)$: GRAPE on a fine grid of slices, followed by one projection onto the basis \citep{skinner_optimal_2010}. This is the gradient-based counterpart of CRAB, and it produces smooth pulses of limited bandwidth. If the slices are long, the first-order formula \eqref{eq:ch12:grape} is no longer accurate, and the derivative of the exponential may be computed exactly. For the block matrix}
+\begin{equation}\label{eq:ch12:auxmatrix}
+    \tilde H=\begin{pmatrix}H&0\\ \partial_uH&H\end{pmatrix},\qquad
+    \ee^{-\imath\Delta t\tilde H}=\begin{pmatrix}\ee^{-\imath\Delta tH}&0\\ \partial_u\ee^{-\imath\Delta tH}&\ee^{-\imath\Delta tH}\end{pmatrix},
+\end{equation}
+\ona{as the series of the exponential shows, so that one exponential of twice the size delivers the propagator of a slice and its derivative together.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Parametrised: $\partial G/\partial a_k=\sum_n\partial_{u_n}G\,\partial_{a_k}v(t_n)$; smooth pulses \citep{skinner_optimal_2010}.
+    \item Exact derivative of a slice by the auxiliary matrix \eqref{eq:ch12:auxmatrix}.
+\end{itemize}}
+\end{frame}
+
+\section{Global optimisation: quantum control as polynomial optimisation}\label{sec:ch12:global}
 
 \begin{frame}\ft{Traps}
-\ona{All methods so far are local. Whether local is enough is the question of the control landscape (\Chap~\ref{C.GeometryControl}): without constraints on $u$ and with a controllable system, landscapes are trap-free, but bounded amplitudes, short horizons, and few parameters create local optima. A simple example due to \citet{pechen_are_2011}: a three-level system starts in $\ket1$, the observable $O$ takes the values $0.1,0,1$ on $\ket1,\ket2,\ket3$, and a constant control $\lambda$ on $[0,1]$ couples $\ket1\leftrightarrow\ket3$ and $\ket3\leftrightarrow\ket2$. For small $\abs\lambda$ population leaks into $\ket2$, where $O=0$, so the objective first decreases: $\lambda=0$ is a local maximum. A gradient method started near zero stays there.}
-\ona{\begin{figure}[h]\centering
-\resizebox{0.7\linewidth}{!}{\input{figures/ch12_landscape_traps.tex}}
-\caption{Objective $\langle O\rangle$ of the Pechen--Tannor problem as a function of the constant control $\lambda$ (drift $\operatorname{diag}(0,1,2)$). Crosses: local maxima; dot: global maximum. Generated by \texttt{code/ch12\_landscape\_traps.py}.}\label{fig:ch12:traps}
-\end{figure}}
-\onp{\begin{center}\resizebox{!}{0.5\textheight}{\input{figures/ch12_landscape_traps.tex}}\end{center}
-Pechen--Tannor three-level problem: $\lambda=0$ is a \alert{trap}; a gradient method started nearby never leaves it.}
-\end{frame}
-
-\begin{frame}\ft{QCPOP: quantum control as polynomial optimisation}
-\ona{The fixed-time gate synthesis problem, with $A(t)=-\imath(\Hdrift+E(t)V)$,}
-\begin{equation}\label{eq:ch12:qcc}
-    \min_{E(\cdot)}\ F[U(T),U^\star]\quad\text{s.t.}\quad \dot U=A(t)U,\ U(0)=\Id,
-\end{equation}
-\ona{with $F=\norm{U(T)-U^\star}^2$ (Hilbert--Schmidt) or $F=1-\abs{\Tr U(T)^\dagger U^\star}/N$, becomes a polynomial optimisation problem in three steps \cite{Magnus1954,Tal-Ezer_84}:}
-\begin{enumerate}
-    \item \textbf{Magnus expansion.} $U(T)=\lim_n\exp\Lambda_n$, $\Lambda_n=\sum_{k\le n}\Omega_k$, $\Omega_1=\int_0^TA$, $\Omega_2=\tfrac12\int_0^T\!\int_0^t\comm{A(t)}{A(s)}$, \dots; it converges if $\int_0^T\norm{A}\,\mathrm{d}t<\pi$ and $\exp\Lambda_n$ is unitary for every $n$, so $F\approx\norm{\ee^{\Lambda_n/2}-\ee^{-\Lambda_n/2}U^\star}^2$.
-    \item \textbf{Chebyshev expansion} of the exponential, $\ee^{\alpha\Lambda_n}\approx J_0(\alpha)\Id+2\sum_{k=1}^pJ_k(\alpha)T_k(\Lambda_n)$, with Bessel functions $J_k$ and matrix Chebyshev polynomials $T_{k+1}=2\Lambda_nT_k-T_{k-1}$.
-    \item \textbf{Series for the control}, $E(t)=\sum_{k=0}^{m-1}x_kt^k$ (or any basis).
-\end{enumerate}
-\ona{Then $\Omega_k$, $\Lambda_n$, $U(T)$ and finally $F$ are polynomials in $x\in\R^m$. The truncation orders $(n,p,m)$ characterise the approximation; empirically $n=3$, $p=5$ suffice. Minimum-time and state-transfer variants follow the same route. For a piecewise-constant control with $m$ segments the Magnus step is unnecessary: $U(T)=\prod_jU_j$ with $U_j=\ee^{-\imath(\Hdrift+E_jV)t_j}$, and Chebyshev expansion of each $U_j$ already gives a polynomial in $(E_1,\dots,E_m)$.}
-\onp{Three steps make $F$ a \alert{polynomial} in the control coefficients $x$: Magnus ($n$ terms) $\to$ Chebyshev ($p$ terms) $\to$ $E(t)=\sum_kx_kt^k$ ($m$ terms). Piecewise constant: skip Magnus. Empirically $n=3$, $p=5$.}
-\end{frame}
-
-\begin{frame}\ft{Solving the polynomial problem globally}
-\ona{A polynomial optimisation problem $\min\{f(x):g_i(x)\ge0\}$ is NP-hard in general, but two families of methods find global optima in practice (Lecture~\ref{C.Motivation}). The moment/SOS hierarchy \cite{Lasserre2001,parrilo2003semidefinite} replaces the problem by a sequence of semidefinite programs whose values $f_d^*$ increase monotonically to $f^*$ (Putinar's Positivstellensatz), generically with finite convergence; sparsity-exploiting variants (TSSOS \cite{TSSOS,ChordalTSSOS}) keep the SDP blocks small. Homotopy continuation \cite{HomotopyContinuation.jl} solves the first-order (Lagrange) system, a system of polynomial equations, by tracking all roots from a start system with known roots along $H(x,t)=tF(x)+(1-t)G(x)$; the BKK bound and polyhedral homotopies control the number of paths, and end-games and certification take care of singular endpoints. Empirically, homotopy continuation is preferable for the infidelity $1-\abs{\Tr U^\dagger U^\star}/N$, the SOS hierarchy for the Hilbert--Schmidt distance.}
-\onp{\begin{itemize}
-    \item \textbf{Moment/SOS hierarchy}: SDP relaxations $f_d^*\nearrow f^*$; TSSOS exploits sparsity.
-    \item \textbf{Homotopy continuation}: all roots of the Lagrange system; global optimum by a linear scan.
-    \item Rule of thumb: SOS for $\norm{U-U^\star}^2$; homotopy for $1-\abs{\Tr U^\dagger U^\star}/N$.
-    \item Cost: seconds for small systems; finds the trap-free global optimum in \emph{one} run.
+\ona{All the methods so far are local. Whether that suffices is the question of the control landscape (\Chap~\ref{C.GeometryControl}). With unconstrained controls and a controllable system the landscape has no traps, that is, no local optima that are not global; but bounded amplitudes, short times and few parameters create them. The simplest example is due to \citet{pechen_are_2011}, in the form used by \citet{bondar2025globally}. A three-level system with the drift $\operatorname{diag}(1,1.1,1.2)$ starts in $\ket1$, and the observable $O=\operatorname{diag}(0.1,1,0)$ is to be maximised at the time $T=0.5$ by a constant control $\lambda$, which couples $\ket1$ with $\ket3$ and $\ket3$ with $\ket2$. The way to $\ket2$, where $O$ is largest, leads through $\ket3$, where it vanishes. A weak control therefore moves population first into $\ket3$ and lowers $\langle O\rangle$ below its initial value $0.1$, so that $\lambda=0$ is a local maximum, with the basin $\abs\lambda<0.866$, while the global maxima, $\langle O\rangle=0.99956$, lie at $\lambda=\pm4.443$. A gradient method started in the basin climbs back into the trap. QCPOP replaces $\langle O\rangle(\lambda)$ by a polynomial, through the Chebyshev expansion of the propagator to the order $p$, and maximises the polynomial globally. In one variable the moment relaxation is exact at its lowest order; its moment matrix is flat of rank two, and its two atoms are the maximisers $\pm\lambda^\star$. The certificate concerns the polynomial, and it carries over to $\langle O\rangle$ up to the error of the model, which the tail of the Bessel series bounds (Figure~\ref{fig:ch12:traps}). Homotopy continuation, for its part, returns every critical point of the polynomial, the trap among them.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Local methods can be trapped when amplitudes, times or parameters are limited.
+    \item Pechen--Tannor: the way from $\ket1$ to $\ket2$ ($O=1$) leads through $\ket3$ ($O=0$); $\lambda=0$ is a \alert{trap}, with the basin $\abs\lambda<0.866$.
+    \item The polynomial model, maximised globally: a flat moment matrix, atoms $\pm\lambda^\star=\pm4.443$.
+    \item The certificate holds for the model, and for $\langle O\rangle$ up to the Bessel tail.
 \end{itemize}}
 \end{frame}
 
-\begin{frame}\ft{What QCPOP delivers}
-\ona{On the Pechen--Tannor problem, homotopy continuation returns \emph{all} extrema, so the trap at $\lambda=0$ is irrelevant. On a benchmark of 1000 target unitaries of a three-level system with two-segment piecewise-constant control, QCPOP matches or beats GRAPE and clearly beats CRAB (which is frequently trapped) at comparable run time \cite{Khaneja2005,doria_optimal_2011}. On the transfer between two linear resonators with a controlled coupling and a horizon $T=\tau/50$, where traps are so dense that gradient search needs path tracing with thousands of restarts \cite{jacobs_fast_2016}, QCPOP finds a three-segment control with $1\%$ infidelity in a single run and certifies that no two-segment control achieves it. Lecture~\ref{C.Revisited} shows these results in more detail.}
-\ona{Two by-products. \emph{Hamiltonian identification}: if $H=\sum_jc_jH_j+\lambda(t)V$ has unknown $c_j$, choose $\lambda$, measure the generated unitary $U^\star$, and minimise $\norm{U(T)-U^\star}^2$ over $c$; this is the same polynomial problem with the roles of control and parameters exchanged (\Chap~\ref{C.AlgTomography}). \emph{Computability}: deciding whether a digitised quantum control task is solvable exactly is not Turing-computable \cite{bondar_uncomputability_2020}, but as a polynomial optimisation problem it is computable on a Blum--Shub--Smale machine \cite{blum_theory_1989}, with run time governed by the convergence of the Magnus series and of the SOS hierarchy.}
-\onp{\begin{itemize}
-    \item Trap problem: all extrema in one run. Benchmark (1000 targets): QCPOP $\ge$ GRAPE $\gg$ CRAB.
-    \item Dense traps (resonator transfer, $T=\tau/50$): one run instead of thousands; certifies infeasibility of 2 segments.
-    \item Same machinery identifies Hamiltonian parameters (\Chap~\ref{C.AlgTomography}).
+\begin{frame}\ft{Traps, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_traps.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_traps.tex}}
+\caption{The trap of \citet{pechen_are_2011}, solved globally. Three levels, the drift $\operatorname{diag}(1,1.1,1.2)$, the control coupling $\ket1$ with $\ket3$ and $\ket3$ with $\ket2$, the observable $O=\operatorname{diag}(0.1,1,0)$, the initial state $\ket1$, and a constant control $\lambda$ for the time $T=0.5$. A weak control moves population first into $\ket3$, where $O$ vanishes, so that $\lambda=0$ is a local maximum, with the basin $\abs\lambda<0.866$; the global maxima, $\langle O\rangle=0.99956$, lie at $\lambda=\pm4.443$. (a) $\langle O\rangle$ (grey) and its polynomial models: the Chebyshev expansions of the propagator of the orders $p=4$, $6$ and $10$, and the Taylor expansion of the order $10$. On $\abs\lambda\le6$ the Chebyshev model of the order $10$ errs by at most $6\cdot10^{-5}$, the Taylor model by $0.05$. (b) The global maximum of each Chebyshev model, certified by the moment relaxation of the lowest order, minus the true maximum, beside the uniform error of the model, which bounds the difference. The moment matrix is flat of rank two, and its atoms $\pm\lambda^\star$ are the global maximisers. (c) Every real critical point of the model of the order $10$, as homotopy continuation would return them: the trap (red), the two minima beside it, and the two global maxima, which are the atoms of (b). Gradient ascent started at $\lambda=0.8$ climbs back into the trap. Generated by \texttt{code/ch12\_traps.py}.}\label{fig:ch12:traps}
+\end{figure}}
+\end{frame}
+
+\begin{frame}\ft{From a control problem to a polynomial}\mop{\footnotesize}
+\ona{\citet{bondar2025globally} showed that the fixed-time synthesis of a gate,}
+\begin{equation}\label{eq:ch12:qcc}
+    \min_{E(\cdot)}\ F\big[U(T),U^\star\big]\quad\text{subject to}\quad \dot U=A(t)U,\ U(0)=\Id,\quad A(t)=-\imath\big(\Hdrift+E(t)V\big),
+\end{equation}
+\ona{becomes a polynomial optimisation problem in three steps. The first is the expansion of \citet{Magnus1954}, $U(T)=\exp\Lambda_n$ in the limit $n\to\infty$, with $\Lambda_n=\sum_{k\le n}\Omega_k$, $\Omega_1=\int_0^TA$, $\Omega_2=\tfrac12\int_0^T\!\int_0^t\comm{A(t)}{A(s)}\,\mathrm{d}s\,\mathrm{d}t$, and so on. It converges when $\int_0^T\norm{A(t)}\,\mathrm{d}t<\pi$ \citep{blanes2009magnus}, and $\exp\Lambda_n$ is unitary for every $n$; since the Hilbert--Schmidt norm is unitarily invariant, $F_{\mathrm{HS}}=\norm{\ee^{\Lambda_n/2}-\ee^{-\Lambda_n/2}U^\star}^2$, which halves the degree of what follows. The second step expands the exponential in Chebyshev polynomials \citep{Tal-Ezer_84}. For an anti-Hermitian $X$ with $\norm X\le1$ and a real $\alpha$,}
+\begin{equation}\label{eq:ch12:cheb}
+    \ee^{\alpha X}=J_0(\alpha)\Id+2\sum_{k=1}^{\infty}J_k(\alpha)\,T_k,\qquad T_0=\Id,\quad T_1=X,\quad T_{k+1}=2XT_k+T_{k-1},
+\end{equation}
+\ona{with the Bessel functions $J_k$; the sign in the recurrence is $+$, since the eigenvalues of $X$ lie on the imaginary axis, and the error of the truncation after $p$ terms is at most $2\sum_{k>p}\abs{J_k(\alpha)}$, which falls faster than geometrically. The third step expands the control in a basis, $E(t)=\sum_{k=0}^{m-1}x_kt^k$, say. Then each $\Omega_k$, $\Lambda_n$, the truncated $U(T)$ and finally $F$ are polynomials in $x\in\R^m$. An implementation is characterised by the orders $(n,p,m)$; the authors found $n=3$ and $p=5$ sufficient in their examples. For a piecewise-constant control the Magnus step is not needed: $U(T)=\prod_jU_j$ with $U_j=\ee^{-\imath(\Hdrift+E_jV)t_j}$, and the Chebyshev expansion of each factor already gives a polynomial in $(E_1,\dots,E_m)$. \citet{baladagaggioli2025unitary,baladagaggioli2025time} use a variant that avoids the second step altogether: when the target is $U^\star=\ee^{\imath\Theta}$ with a known generator $\Theta$, they minimise $\norm{\Lambda_n(x)-\imath\Theta}_F^2$, whose degree is only $2n$ in $x$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item \alert{Magnus}: $U(T)=\lim\exp\Lambda_n$; converges if $\int_0^T\norm A<\pi$; $\exp\Lambda_n$ unitary, so $F_{\mathrm{HS}}=\norm{\ee^{\Lambda_n/2}-\ee^{-\Lambda_n/2}U^\star}^2$.
+    \item \alert{Chebyshev} \eqref{eq:ch12:cheb}: $T_{k+1}=2XT_k+T_{k-1}$ for anti-Hermitian $X$; error $\le2\sum_{k>p}\abs{J_k(\alpha)}$.
+    \item \alert{Series} for the control: $E(t)=\sum_kx_kt^k$. Then $F$ is a polynomial in $x$; orders $(n,p,m)$, $n=3$, $p=5$ \citep{bondar2025globally}.
+    \item Piecewise constant: no Magnus. Known generator: $\min\norm{\Lambda_n(x)-\imath\Theta}^2$ \citep{baladagaggioli2025unitary}.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{How good is the polynomial model?}
+\ona{The polynomial is a model of the control problem, and its certificates hold for the problem only as far as the model is accurate. Figure~\ref{fig:ch12:magnus} examines the two truncations for the three-level system of \citet{bondar2025globally}, with the drift $\operatorname{diag}(0,0.515916,1)$, the control Hamiltonian $V$ with $\braket{1|V|2}=1/\sqrt2$ and $\braket{2|V|3}=1$, and the quadratic controls $E(t)=x_0+x_1t+x_2t^2$ with $x\in[-1,1]^3$. For short times the Magnus truncations err like $T^3$, $T^5$, $T^5$ and $T^7$ for $n=1,\dots,4$, and at the time $T=0.5$ used by the authors the error of the third is $10^{-5}$. All of a thousand random controls have $\int_0^T\norm{A}\,\mathrm dt$ between $0.50$ and $1.13$, well inside the radius $\pi$ that guarantees convergence. The Chebyshev expansion follows the tail of the Bessel series and leaves the Taylor polynomial of the same order far behind: for $\alpha=1.15$ its error at $p=5$ is $10^{-4}$, against $3\cdot10^{-3}$ for Taylor. In the model $(n,p)=(3,5)$ the Chebyshev part of the error is therefore ten times the Magnus part, and $p=7$ would bring the two into balance. The authors chose $(3,5)$ by the outcome of their benchmark rather than by the error of the model, and a model accurate to $10^{-4}$ is ample for that.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Certificates hold for the model; how good is the model?
+    \item Magnus: errors $\propto T^3,T^5,T^5,T^7$; at $T=0.5$, $10^{-5}$ for $n=3$; $\int\norm A\le1.13<\pi$.
+    \item Chebyshev follows the Bessel tail: $10^{-4}$ at $p=5$, against $3\cdot10^{-3}$ for Taylor.
+    \item In $(3,5)$ the Chebyshev part dominates; $p=7$ would balance it.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{How good is the polynomial model, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_magnus.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_magnus.tex}}
+\caption{How good is the polynomial model of QCPOP, for the three-level system of \citet{bondar2025globally}, with $\Hdrift=\operatorname{diag}(0,0.515916,1)$, the control $E(t)=x_0+x_1t+x_2t^2$ and $x$ uniform in $[-1,1]^3$; norms are operator norms. (a) The error of the Magnus truncations $\exp\Lambda_n$, $n=1,\dots,4$, against $T$, as medians over $100$ controls. For short times it falls like $T^3$, $T^5$, $T^5$ and $T^7$; at $T=0.5$ it is $3.5\cdot10^{-3}$, $5.6\cdot10^{-5}$, $1.0\cdot10^{-5}$ and $4.6\cdot10^{-7}$. Beyond the time at which $\int_0^T\norm A\,\mathrm dt$ reaches $\pi$ (shaded; the median is $T=1.84$) convergence is no longer guaranteed, and soon afterwards further terms cease to help. (b) The error of the Chebyshev (blue) and the Taylor (red) polynomials of $\ee^{\alpha X}$, $\norm X=1$, against the order $p$, for $\alpha=1.15$ and for $\alpha=4.29$, the value for the problem of Figure~\ref{fig:ch12:traps}. The Chebyshev errors follow the tails of the Bessel series (grey). (c) For $1000$ controls at $T=0.5$ the integral $\int_0^T\norm A\,\mathrm dt$ lies between $0.50$ and $1.13$, well below $\pi$, and the error of the model $(n,p)=(3,5)$, with $\alpha=1.15$ for the whole box, is about $10^{-4}$, its Chebyshev part ten times its Magnus part. Generated by \texttt{code/ch12\_magnus.py}.}\label{fig:ch12:magnus}
+\end{figure}}
+\end{frame}
+
+\begin{frame}\ft{Solving the polynomial problem}
+\ona{A polynomial optimisation problem $\min\{f(x):g_i(x)\ge0\}$ is NP-hard in general, yet two families of methods find global minima in practice. The first is the hierarchy of moments and sums of squares of \Chap~\ref{C.Motivation} \citep{Lasserre2001,parrilo2003semidefinite}, which replaces the problem by a sequence of semidefinite programmes whose values $f_d^\star$ increase with the order $d$ to the minimum $f^\star$, by Putinar's Positivstellensatz, generically after finitely many steps. Every value $f_d^\star$ is a certified lower bound, and when the moment matrix of the solution is flat, its rank counts the global minimisers and they can be read off from it as atoms \citep{Henrion2020}. Sparsity in the variables, in the terms or in a chain of maps keeps the semidefinite programmes small, as in \Chap~\ref{C.AlgTomography}; TSSOS \citep{TSSOS,ChordalTSSOS} and \texttt{pysparsepmi} \citep{pysparsepmi} implement these. The second family is homotopy continuation \citep{HomotopyContinuation.jl}, which solves the first-order conditions, a system of polynomial equations, by deforming a start system with known roots into it, $H(x,t)=tF(x)+(1-t)G(x)$, and following every root along the way. The theorem of Bernstein, Khovanskii and Kushnirenko bounds the number of isolated roots of a sparse system, polyhedral homotopies \citep{huber1995polyhedral} start from as many, and end-games and interval arithmetic \citep{breiding2020certifying} take care of singular end-points and certify the roots found. A linear scan of the real roots then gives the global minimum. \citet{bondar2025globally} found the hierarchy better suited to $F_{\mathrm{HS}}$ and homotopy continuation to $F_{\mathrm{PSU}}$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item \alert{Moments and sums of squares} \citep{Lasserre2001}: bounds $f_d^\star\nearrow f^\star$, each certified; flat moment matrices give the minimisers as atoms.
+    \item Sparsity keeps the SDPs small: TSSOS, \texttt{pysparsepmi}.
+    \item \alert{Homotopy continuation} \citep{HomotopyContinuation.jl}: all roots of the first-order system; BKK, polyhedral homotopies, certification.
+    \item Hierarchy for $F_{\mathrm{HS}}$, homotopy for $F_{\mathrm{PSU}}$ \citep{bondar2025globally}.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{A certified global optimum}
+\ona{Figure~\ref{fig:ch12:qcpop} carries the procedure through with \texttt{pysparsepmi} for the three-level system of \citet{bondar2025globally}, with a control of two segments of length $0.25$, each bounded by $\abs{E_j}\le3$. For targets generated, as in the paper, by random quadratic controls, two segments came within $10^{-8}$ of every target we tried, and the landscape had a single minimum; to exhibit a trap we take instead a target drawn at random from the unitary group, which no such control reaches. The landscape of $F_{\mathrm{HS}}$ then has two minima, both on the edges of the box, and four of forty runs of gradient descent end in the poorer. The exponential of each segment is expanded in Chebyshev polynomials of the order $p$, and the polynomial so obtained is minimised by the moment relaxation of the order $p$, over the box written as $9-E_j^2\ge0$. The error of the expansion is bounded by the tail of the Bessel series, so that the value of the relaxation, less an allowance for that error, is a lower bound on the true minimum. It rises with $p$ to the global minimum $5.5123$, and the gap closes to $10^{-7}$ at $p=8$. The point read off the pseudo-moments is the global minimiser from $p=4$ on, and at $p=7$ the moment matrix is flat. Every local method gives an upper bound on the minimum and the relaxation a lower bound; when the two meet, the optimum is certified, and the trap has been seen and set aside.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Three levels, two segments, $\abs{E_j}\le3$, a Haar-random target: two minima, a trap that catches $4$ of $40$ descents.
+    \item Chebyshev of order $p$ in each segment, moment relaxation of order $p$; Bessel tail for the truncation.
+    \item Certified lower bounds rise to the minimum $5.5123$; gap $10^{-7}$ at $p=8$; the minimiser from $p=4$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{A certified global optimum, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_qcpop.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_qcpop.tex}}
+\caption{QCPOP with a certificate. The three-level system of \citet{bondar2025globally}, with a control of two segments of length $0.25$, each bounded by $\abs{E_j}\le3$, and a target $U^\star$ drawn at random from the unitary group, which no such control reaches. (a) The distance $F=\norm{U(T)-U^\star}_F^2$ over the box, darker where it is smaller, with the paths of gradient descent from forty random starts. There are two minima, both on the edges of the box: thirty-six paths end at the global minimum (star) and four in a trap. (b) The exponential of each segment is expanded in Chebyshev polynomials of the order $p$ \citep{Tal-Ezer_84}, whose error is bounded by the tail $2\sum_{k>p}\abs{J_k(\alpha)}$ of the Bessel series, and the resulting polynomial is minimised by the moment relaxation of the order $p$. After allowance for the truncation its value is a lower bound on the true minimum, and it rises with $p$ to the global minimum. The point read off the pseudo-moments (crosses) is the global minimiser already at $p=4$. (c) The gap between the two closes, to $10^{-7}$ at $p=8$, while the order of the Gram matrix grows as $\binom{p+2}{2}$, and the time with it. Generated by \texttt{code/ch12\_qcpop.py}.}\label{fig:ch12:qcpop}
+\end{figure}}
+\end{frame}
+
+\begin{frame}\ft{Minimum times of segmented controls}
+\ona{The maximum principle gave in \Chap~\ref{C.GeometryControl} the least time $t^\star=2\pi/\Omega=3.485$ for the transfer $\ket0\to\ket1$ of the driven qubit with $\abs u\le u_0=1.5$, attained by two bangs of the unequal lengths $1.127$ and $2.358$. A control of $m$ equal segments cannot reproduce them, and its least time $T_m$ lies above $t^\star$. Figure~\ref{fig:ch12:speedlimit} shows how far above, and what can be certified. One segment never reaches $\ket1$. Two segments reach it only for $3.978\le T\le4.443$, a window rather than a threshold. Here the moment relaxation, with the truncation of the Chebyshev expansion accounted for, certifies that no control of two segments reaches $\ket1$ at $T=3.85$ or at $T=4.55$, and its bounds lie within $3\cdot10^{-4}$ of the best local values over the whole range of $T$. From three segments on, $\ket1$ is reached at every $T\ge T_m$, and $T_m$ approaches $t^\star$, though not monotonically: it is least when a boundary between segments falls near the switch, at $m=3,6,9,12$, and there $T_m-t^\star$ falls roughly as $0.24/m^2$. Beyond two segments the certificates become expensive, since the dense relaxation for three segments is affordable only at a low order, whose truncation error leaves its bounds informative only where the miss is large. The values of $T_m$ for $m\ge3$ are therefore upper bounds, found by local searches, and the maximum principle bounds them from below by $t^\star$.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Ch.~9: $t^\star=3.485$ by two \emph{unequal} bangs; $m$ equal segments need $T_m>t^\star$.
+    \item Two segments: only for $3.978\le T\le4.443$; certified impossible at $3.85$ and $4.55$.
+    \item $m\ge3$: $T_m\to t^\star$, not monotonically; $T_m-t^\star\approx0.24/m^2$ when a boundary meets the switch.
+    \item Certificates are cheap for two segments, dear beyond.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Minimum times of segmented controls, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_speedlimit.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_speedlimit.tex}}
+\caption{Minimum times for controls of $m$ equal segments. The driven qubit of \Chap~\ref{C.GeometryControl}, with $\abs u\le u_0=1.5$, transferring $\ket0$ to $\ket1$; its least time $t^\star=2\pi/\Omega=3.485$ is attained by two bangs of the unequal lengths $1.127$ and $2.358$. (a) The least miss $1-\Fid$ against the duration $T$, from local searches, for $m=2,3,4,6$, with certified lower bounds (open dots). The rotation of each segment is expanded in Chebyshev polynomials, whose tail bounds the error, and the resulting polynomial is minimised by the moment relaxation. One segment never reaches $\ket1$. Two reach it only for $3.978\le T\le4.443$, and the certificates show that they cannot at $T=3.85$ or $4.55$. From three segments on, $\ket1$ is reached at every $T\ge T_m$. (b) The least time $T_m$, found by local searches, above the least time $t^\star$ of all controls (dashed). The approach is not monotone: $T_m$ has local minima at $m=3,6,9,12$, where a boundary between segments falls near the switch, and there $T_m-t^\star$ falls roughly as $0.24/m^2$. (c) The controls at $T_m$ for $m=3$ and $6$ beside the bang-bang control. All segments lie on the bounds except the one that contains the switch. Generated by \texttt{code/ch12\_speedlimit.py}.}\label{fig:ch12:speedlimit}
+\end{figure}}
+\end{frame}
+
+\begin{frame}\ft{What QCPOP has delivered}
+\ona{\citet{bondar2025globally} report three tests. On the problem of Pechen and Tannor, homotopy continuation returns all the extrema, so that the trap at $\lambda=0$ does no harm. On $1000$ target unitaries of the three-level system of Figure~\ref{fig:ch12:qcpop}, each generated in the time $T=0.5$ by a random quadratic control, a two-segment control found by QCPOP matched or bettered GRAPE and did much better than CRAB, which was frequently trapped, at a comparable cost of one or two seconds. And on the transfer of a state between two linear resonators by a controlled coupling in the time $\tau/50$, where $\tau$ is their period, traps are so dense that a gradient search succeeds only with path tracing and some thousands of restarts \citep{jacobs_fast_2016}; QCPOP found a three-segment control with an infidelity of one per cent in a single run, and showed that no two-segment control does as well. The same polynomial machinery identifies the unknown parameters of a Hamiltonian, with the roles of control and parameter exchanged (\Chap~\ref{C.AlgTomography}). It also settles a question of computability. Whether a digitised quantum control task can be solved exactly is not decidable by a Turing machine \citep{bondar_uncomputability_2020}, since such tasks can encode Diophantine equations; as a polynomial optimisation problem it is computable on the machine of \citet{blum_theory_1989}, which computes with real numbers, in a time governed by the convergence of the Magnus series and of the hierarchy.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Pechen--Tannor: all extrema in one run. $1000$ targets: QCPOP $\ge$ GRAPE $\gg$ CRAB.
+    \item Resonators in $\tau/50$: one run instead of thousands; no two-segment control suffices.
+    \item Identification: the same problem with control and parameters exchanged (\Chap~\ref{C.AlgTomography}).
     \item Computability: undecidable on a Turing machine, computable on a Blum--Shub--Smale machine.
 \end{itemize}}
 \end{frame}
 
-\section{Noise-informed control}
+\begin{frame}\ft{Many bodies: matrix product operators}
+\ona{The dense matrices of the methods above grow as $4^N$ for $N$ qubits. For chains with local interactions, \citet{baladagaggioli2025time} represent the Hamiltonian, the terms of the Magnus series and the propagator by matrix product operators (\Chap~\ref{C.GeometryStates}); their example is the controlled Ising chain $H(t)=J\sum_iZ_iZ_{i+1}+u(t)\sum_iX_i$. Products of matrix product operators multiply their bond dimensions, so that without compression the Chebyshev polynomial of the order $p$ in the first Magnus term has the bond dimension $1+5+\dots+5^p$, and $K$ steps of the first-order Trotter formula have $2^K$ (Figure~\ref{fig:ch12:mpo}). For the smooth control $u=1-t+t^2$ over the short time $T=1/(2N)$, Trotter is the more accurate of the two at equal bond dimension, below about $10^4$; the exact propagator, compressed, needs a bond dimension of only four. The merit of the Magnus route is of another kind: it makes $U(T)$ a polynomial in the coefficients of the control, so that QCPOP applies. In the logarithmic formulation $\norm{\Omega^{(2)}(T,x)-\imath\Theta}_F^2$ \citep{baladagaggioli2025unitary}, with the target $U^\star=\ee^{\imath\Theta}$ and a quadratic control, the objective is a quadratic in $(x_1,x_2,x_3)$ for every $N$, whose coefficients are traces of products of matrix product operators. They can be computed by contracting operators of the bond dimensions $3$, $2$ and $12$, in a time linear in $N$, where the dense computation takes seconds at $N=11$ and becomes impossible soon after.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Ising chain $J\sum Z_iZ_{i+1}+u(t)\sum X_i$ as MPOs \citep{baladagaggioli2025time}.
+    \item Bond dimensions multiply: Magnus--Chebyshev $1+5+\dots+5^p$; Trotter $2^K$; exact, compressed, $4$.
+    \item For smooth controls Trotter is more accurate; Magnus makes $U(T)$ a \alert{polynomial} in the control.
+    \item $\norm{\Omega^{(2)}(x)-\imath\Theta}_F^2$: a quadratic for every $N$; coefficients by MPO contraction, linear in $N$.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Many bodies, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_mpo.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_mpo.tex}}
+\caption{Scaling up with matrix product operators, after \citet{baladagaggioli2025time}. The Ising chain $H=J\sum_iZ_iZ_{i+1}+u(t)\sum_iX_i$ with $J=1$ and $u=1-t+t^2$, over the time $T=1/(2N)$. (a) The bond dimension of the matrix product operator of $U(T)$, built without compression: $1+5+\dots+5^p$ for the Chebyshev polynomial of the order $p$ in the first Magnus term, and $2^K$ for $K$ steps of the first-order Trotter formula. The exact $U(T)$ for $N=8$ needs only $4$ terms across the middle bond to be reproduced to $10^{-12}$, and no operator on $8$ qubits needs more than $4^{N/2}=256$. (b) The infidelity against the bond dimension, for $N=8$. Magnus--Chebyshev levels off at the error $2\cdot10^{-8}$ of the first Magnus term. For this smooth control Trotter is the more accurate below a bond dimension of about $10^4$: with the bond dimension $2$ it reaches $2.2\cdot10^{-4}$, where Magnus--Chebyshev needs $781$. (c) The time taken to form the QCPOP polynomial $\norm{\Omega^{(2)}(T,x)-\imath\Theta}_F^2$ of \citet{baladagaggioli2025unitary}, densely and by contracting matrix product operators of the bond dimensions $3$, $2$ and $12$. It is a quadratic in $x_1,x_2,x_3$ for every $N$, whose coefficients grow linearly in $N$. Generated by \texttt{code/ch12\_mpo.py}.}\label{fig:ch12:mpo}
+\end{figure}}
+\end{frame}
+
+\section{Open systems}\label{sec:ch12:open}
+
+\begin{frame}\ft{GRAPE for the Lindblad equation}
+\ona{The global methods of the last section were developed for closed systems, whose propagators are unitary. We now return to GRAPE, which extends to open systems with hardly any change. For an open system we vectorise the density matrix as in \Chap~\ref{C.Open}, so that the Lindblad equation becomes $\tfrac{\mathrm d}{\mathrm dt}\vecop\rho=\big(\mathcal L_0+u(t)\mathcal L_1\big)\vecop\rho$, with $\mathcal L_1=-\imath(\Id\otimes\Hctrl[1]-\Hctrl[1]^\top\otimes\Id)$. The slices propagate by $P_n=\ee^{\Delta t(\mathcal L_0+u_n\mathcal L_1)}$, which are no longer unitary, and the fidelity of a transfer to a pure state, $\Fid=\braket{\psi_f|\rho(T)|\psi_f}$, is linear in $\vecop{\rho(T)}$. Everything else carries over. The adjoint is propagated backwards by the transposed superoperators from $\vecop{\ket{\psi_f}\bra{\psi_f}}$, the gradient is $\partial\Fid/\partial u_n=\big\langle\chi_n,\,\partial_{u_n}P_n\,\vecop{\rho_{n-1}}\big\rangle$, and $\partial_{u_n}P_n$ is computed exactly by \eqref{eq:ch12:auxmatrix}, there being no longer an imaginary part to take. What changes is the problem. In a closed system there is rarely a penalty for taking more time than is needed; in an open one every moment may cost fidelity, and the control must then be both fast and accurate.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item $\tfrac{\mathrm d}{\mathrm dt}\vecop\rho=(\mathcal L_0+u\mathcal L_1)\vecop\rho$; slices $P_n=\ee^{\Delta t(\mathcal L_0+u_n\mathcal L_1)}$.
+    \item Adjoint backwards from $\vecop{\ket{\psi_f}\bra{\psi_f}}$; exact slice derivatives \eqref{eq:ch12:auxmatrix}.
+    \item Closed: more time rarely hurts. Open: every moment may cost fidelity.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Speed against decoherence}
+\ona{Figure~\ref{fig:ch12:open} applies GRAPE, with exact derivatives of the propagators of the slices, to the driven qubit of \Chap~\ref{C.StateSpace} with the bound $\abs u\le u_0=1.5$ and with the relaxation and dephasing of the qubit of \Chap~\ref{C.Frequency}, multiplied by a factor $s$. Two tasks behave differently. Without dissipation the transfer of $\ket0$ to $\ket1$ becomes exact at the least time $t^\star$ of \Chap~\ref{C.GeometryControl}; with dissipation its best infidelity falls until about $t^\star$ and then stays nearly where it is, because $\ket0$ is left alone by the drift and by both dissipators, so that waiting there costs nothing. The NOT gate, which must act on every state, needs three bangs and the time $T_g=1.205\,t^\star$ without dissipation; with it every state decays while the pulse lasts, the best duration lies next to $T_g$, and slower pulses are worse. Splitting the error of the gate into its coherent part, that of the same pulse without dissipation, and the remainder shows the trade-off plainly. Below $T_g$ the control cannot finish its work; above it the decoherence accumulated along the path dominates, and grows with $T$. Nor are the optimal pulses always bang-bang. With strong dissipation an interior arc, on which the control lies strictly inside its bounds, appears between the bangs of the transfer, and the pulse with it does better than the bang-bang pulse of the closed problem; such singular arcs of dissipative qubits were found by \citet{lapert2010singular}.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Driven qubit, $\abs u\le u_0$, rates of the Ch.~5 qubit $\times s$; GRAPE with exact slice derivatives.
+    \item Transfer from $\ket0$: falls until $t^\star$, then level; $\ket0$ is not disturbed, so waiting is free.
+    \item NOT gate: best near $T_g=1.205\,t^\star$; slower is \alert{worse}, as decoherence accumulates.
+    \item Strong dissipation: an interior (singular) arc between the bangs \citep{lapert2010singular}.
+\end{itemize}}
+\end{frame}
+
+\begin{frame}\ft{Speed against decoherence, pictured}
+\onp{\begin{center}\resizebox{\linewidth}{!}{\input{figures/ch12_open.tex}}\end{center}}
+\ona{\begin{figure}[tbp]\centering
+\resizebox{\linewidth}{!}{\input{figures/ch12_open.tex}}
+\caption{Speed against decoherence. The driven qubit of \Chap~\ref{C.StateSpace} ($\omega=1$, $\abs u\le u_0=1.5$), with the relaxation and dephasing of the qubit of \Chap~\ref{C.Frequency} multiplied by $s$, is optimised by GRAPE on $60$ slices, with exact derivatives of the propagators of the slices of the master equation; each point is the best of several starts. (a) The best infidelity of the transfer $\ket0\to\ket1$ against the duration $T$. Without dissipation the transfer is exact from the least time $t^\star$ of \Chap~\ref{C.GeometryControl} onwards, and not before. With dissipation the infidelity falls until about $t^\star$ and then stays nearly where it is: waiting costs nothing, since $\ket0$ is left alone by both the drift and the dissipation. (b) The same for the NOT gate. Without dissipation it needs three bangs and the time $T_g=1.205\,t^\star$. With dissipation every state decays while the pulse lasts, the best duration lies next to $T_g$, and slower pulses are worse. (c) Optimal pulses. The closed transfer is the bang-bang pulse of \Chap~\ref{C.GeometryControl}, switching at $t_1$. With $s=1$ an interior arc appears between the bangs \citep{lapert2010singular}, and it does better than the bang-bang pulse, $0.392$ against $0.402$. The gate at $s=0.1$ is three bangs. (d) The infidelity of the gate at $s=0.1$, split into its coherent part (the same pulse without dissipation) and the remainder, which is due to decoherence along the path. Below $T_g$ the first dominates, above it the second, which grows with $T$. Generated by \texttt{code/ch12\_open.py}.}\label{fig:ch12:open}
+\end{figure}}
+\end{frame}
+
+\section{Robust control}\label{sec:ch12:robust}
 
 \begin{frame}\ft{Robust control without computing geodesics}
-\ona{\Chap~\ref{C.GeometryControl} showed that, under a control-noise coupling described by a noise metric $\gLam$, the worst-case error of the random Schr\"odinger equation is minimised by a $\gLam$-geodesic. Geodesics are hard to compute in higher dimension and in the sub-Riemannian limit, and the argument does not include a drift. Both problems disappear if one minimises an \emph{upper bound} on the worst-case error instead. Given $\{H_j\}\subset\liesu$ and a target $V\in\SU$, we seek controls $u_j:[0,T]\to\R$ for $\dot U=-\imath(H_d+\sum_ju_jH_j)U$; the triangle inequality and the geometric error estimate give}
+\ona{Decoherence is not the only way in which a real system departs from its model. The controls themselves may be noisy, and the model is known only as well as its identification allows; the remainder of the \chap{} deals with these two departures. \Chap~\ref{C.GeometryControl} showed that, when the noise enters through the controls and is described by a noise metric $\gLam$, the worst-case error of the random Schr\"odinger equation is least for a $\gLam$-geodesic. Geodesics are hard to compute in higher dimension and in the sub-Riemannian limit, and the argument did not include a drift. Both difficulties disappear if one minimises a bound on the worst-case error rather than the error itself \citep{lawrence2026geometric}. Given $\{H_j\}\subset\liesu$ and a target $V\in\SU$, we seek controls $u_j:[0,T]\to\R$ for $\dot U=-\imath(H_d+\sum_ju_jH_j)U$, and the triangle inequality together with the geometric error estimate gives}
 \begin{equation}\label{eq:ch12:robust-bound}
     \ess\sup_\xi\norm{U_S(T,\xi)-V}\ \le\ \norm{U_{0,S}(T)-V}+\int_0^T\sqrt{\gLam\big(H_{0,S}(t),H_{0,S}(t)\big)}\,\mathrm{d}t ,
 \end{equation}
-\ona{where $U_{0,S}$ is the noiseless propagator and $H_{0,S}$ the deterministic Hamiltonian. The first term is the error of the deterministic control problem, the second the error induced by the noise, i.e., the $\gLam$-length of the control path. The right-hand side no longer depends on $\xi$: the stochastic problem has been replaced by a deterministic \emph{robust counterpart}. Minimising the sum of squares}
+\ona{where $U_{0,S}$ is the propagator without noise and $H_{0,S}$ the deterministic Hamiltonian. The first term is the error of the deterministic problem and the second the error that the noise may induce, the $\gLam$-length of the path of the control. The right-hand side no longer depends on the noise $\xi$: the stochastic problem has been replaced by a deterministic \emph{robust counterpart}. Minimising the sum of squares}
 \begin{equation}\label{eq:ch12:c2}
     c_2\big(H_{0,S}(\cdot)\big)=\norm{U_{0,S}(T)-V}^2+\Big[\int_0^T\sqrt{\gLam(H_{0,S},H_{0,S})}\,\mathrm{d}t\Big]^2
 \end{equation}
-\ona{is amenable to any of the local methods above and yields an upper bound on the true worst-case optimum. Because the noise term is a soft penalty on the control amplitudes weighted by direction, this is \emph{noise-informed} quantum control.}
-\onp{\begin{itemize}
-    \item Geodesics of $\gLam$ are hard; drift not included. Minimise an \alert{upper bound} instead.
+\ona{is open to any of the local methods above, and its value bounds the true worst case from above. Since the second term penalises the amplitudes of the controls, weighted by direction, this is called \emph{noise-informed} control; \Chap~\ref{C.Revisited} shows it at work on a qubit.}
+\onp{\begin{itemize}\setlength\itemsep{0.3em}
+    \item Geodesics of $\gLam$ are hard, and the drift was left out. Minimise a \alert{bound} instead.
     \item Worst-case error $\le$ deterministic error $+$ $\gLam$-length of the control path \eqref{eq:ch12:robust-bound}.
-    \item Robust counterpart: minimise $c_2$ in \eqref{eq:ch12:c2} by GRAPE/BFGS; no $\xi$ left.
-    \item One-qubit example (Lecture~\ref{C.Revisited}): $\approx2.6$-fold reduction of the operator-norm error.
+    \item Robust counterpart \eqref{eq:ch12:c2}: no $\xi$ left; GRAPE or BFGS; see \Chap~\ref{C.Revisited}.
 \end{itemize}}
 \end{frame}
 
@@ -265,17 +500,17 @@ Pechen--Tannor three-level problem: $\lambda=0$ is a \alert{trap}; a gradient me
 \end{figure}}
 \end{frame}
 
-\begin{frame}\ft{Summary}
-\begin{itemize}\setlength\itemsep{0.2em}
-    \item Discretise the control (slices or basis), then optimise a function on $\R^N$.
-    \item Black boxes: gradient-free for few parameters or experiments in the loop; gradient-based otherwise.
-    \item Shooting solves the \PMP\ boundary value problem in $\chi(0)$: precise for regular extremals.
-    \item GRAPE: gradient from one forward and one backward sweep, $\partial_{u_n}G=2\Delta t\operatorname{Im}\braket{\chi_n|\Hctrl[1]|\psi_n}$; it is the discretised \PMP\ gradient flow. Krotov, parametrised controls, exact gradients are refinements.
-    \item QCPOP: Magnus $+$ Chebyshev $+$ series control turn the problem into polynomial optimisation, solved globally by SOS hierarchies or homotopy continuation; traps become irrelevant.
-    \item Noise-informed control: replace the geodesic problem by a deterministic robust counterpart with a $\gLam$-length penalty.
-    \item Robust pulses: certify the worst case over the models the identification leaves; composite pulses gain little unless the frequency is well known.
+\begin{frame}\ft{Summary}\mop{\footnotesize}
+\begin{itemize}\setlength\itemsep{0.25em}
+    \item Discretise the control, by slices or in a basis, choose a figure of merit, and minimise a function on $\R^N$.
+    \item Without gradients for few parameters or an experiment in the loop; with gradients otherwise.
+    \item Shooting solves the boundary-value problem of the \PMP\ in $\chi(0)$: precise for regular extremals, fragile at switches.
+    \item GRAPE: the gradient from one sweep forwards and one backwards, $\partial_{u_n}G=2\Delta t\operatorname{Im}\braket{\chi_n|\Hctrl[1]|\psi_n}$; the \PMP\ discretised. Krotov: the same sweeps, a sequential update, monotone.
+    \item QCPOP: Magnus, Chebyshev and a series for the control make the problem polynomial; the moment hierarchy then certifies the global optimum, and traps cease to matter.
+    \item Open systems: GRAPE with superoperators; speed must be traded against decoherence.
+    \item Robust control: a deterministic counterpart with a $\gLam$-length penalty; certified worst cases over the models an identification leaves.
 \end{itemize}
-\ona{Further reading: the tutorial \cite{kochroadmap} and the software list above; on QCPOP the globally optimal control paper and its notebooks; on penalty and noise metrics \Chaps~\ref{C.GeometryControl}--\ref{C.Complexity}.}
+\ona{Further reading: the tutorial of \citet{ansel2024introduction} and the review of \citet{kochroadmap}; on QCPOP \citet{bondar2025globally} and its notebooks; on penalties and noise metrics \Chaps~\ref{C.GeometryControl}--\ref{C.Complexity}.}
 \end{frame}
 
 \biblio
